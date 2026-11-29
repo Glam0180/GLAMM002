@@ -22,7 +22,9 @@ function daisy(index,hue,noise){
   const x=80+(r()-.5)*43, y=54+r()*20
   const tilt=(r()-.5)*1.3, squash=.46+.48*r()
   const stem=g.createLinearGradient(0,y,0,226)
-  stem.addColorStop(0,hsl(hue,55,44));stem.addColorStop(1,hsl(hue,45,19))
+  stem.addColorStop(0,hsl(hue-25,72,63))
+  stem.addColorStop(.52,hsl(hue+18,67,44))
+  stem.addColorStop(1,hsl(hue+60,61,42))
   g.lineWidth=2.8;g.strokeStyle=stem
   g.beginPath();g.moveTo(89,223);g.bezierCurveTo(98,163,x-12,120,x,y);g.stroke()
   for(let j=0;j<3;j++){
@@ -42,7 +44,7 @@ function daisy(index,hue,noise){
     g.quadraticCurveTo(length-2,width*1.12,length*.75,width*.91)
     g.quadraticCurveTo(length*.45,width*.93,3,2);g.closePath()
     const silk=g.createLinearGradient(4,-4,length,5)
-    silk.addColorStop(0,hsl(blush,60,47))
+    silk.addColorStop(0,hsl(blush-35,70,57))
     silk.addColorStop(.37,hsl(blush,tier?79:60,tier?85:72))
     silk.addColorStop(.83,hsl(tier?pollen:blush,68,tier?96:91))
     silk.addColorStop(1,hsl(blush,74,84))
@@ -52,19 +54,21 @@ function daisy(index,hue,noise){
     g.restore()
   }
   const disk=g.createRadialGradient(-3,-4,1,0,1,12)
-  disk.addColorStop(0,hsl(pollen,96,82));disk.addColorStop(.62,hsl(pollen,91,58));disk.addColorStop(1,hsl(pollen,59,29))
+  disk.addColorStop(0,hsl(pollen+4,96,85));disk.addColorStop(.62,hsl(pollen-8,94,61));disk.addColorStop(1,hsl(pollen-33,86,48))
   ellipse(g,0,0,11,12,0,disk)
   for(let i=0;i<42;i++){const a=i*2.4,rad=Math.sqrt(i)*1.35
-    ellipse(g,Math.cos(a)*rad,Math.sin(a)*rad,1,.75,0,hsl(pollen,72,i%3?78:36))}
+    ellipse(g,Math.cos(a)*rad,Math.sin(a)*rad,1,.75,0,hsl(i%3?pollen:pollen-38,78,i%3?80:46))}
   return c
 }
 function groundShadow(hue,noise){
   const c=surface(160,48),g=c.getContext('2d'),r=rng(33)
   g.translate(80,24);g.scale(1,.23)
   const wash=g.createRadialGradient(0,0,0,0,0,76)
-  wash.addColorStop(0,'hsla('+hue+' 57% 12% / .48)');wash.addColorStop(1,'transparent')
+  wash.addColorStop(0,'hsla('+(hue+75)+' 76% 43% / .64)')
+  wash.addColorStop(.56,'hsla('+(hue+63)+' 72% 55% / .32)')
+  wash.addColorStop(1,'hsla('+(hue+63)+' 72% 55% / 0)')
   g.fillStyle=wash;g.fillRect(-78,-78,156,156)
-  g.globalAlpha=noise*.26;g.fillStyle=hsl(hue,46,17)
+  g.globalAlpha=noise*.30;g.fillStyle=hsl(hue+80,67,45)
   for(let i=0;i<650;i++){const a=r()*TAU,rad=r()*64;g.fillRect(Math.cos(a)*rad,Math.sin(a)*rad,1.8,2)}
   return c
 }
@@ -104,7 +108,8 @@ export function render(ctx,phase,p){
   const horizon=H*p.horizon/100, travel=phase*p.laps*DEPTH%DEPTH
   ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
   const sky=ctx.createLinearGradient(0,0,0,horizon+110)
-  sky.addColorStop(0,hsl(p.hue,63,37));sky.addColorStop(.54,hsl(p.hue,64,73));sky.addColorStop(1,hsl(lime,70,89))
+  sky.addColorStop(0,hsl(p.hue+25,75,55));sky.addColorStop(.50,hsl(p.hue,66,72))
+  sky.addColorStop(.80,hsl(p.hue-29,62,84));sky.addColorStop(1,hsl(lime,80,89))
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H)
   ctx.globalAlpha=p.clouds
   for(let x=(phase-1)*960;x<W;x+=960)ctx.drawImage(skyPrint,x,15,960,horizon*.9)
@@ -113,8 +118,9 @@ export function render(ctx,phase,p){
   for(let j=0;j<3;j++){
     const paint=ctx.createLinearGradient(0,horizon-45,0,H)
     if(j===2){
-      paint.addColorStop(0,hsl(lime,49,78));paint.addColorStop(.27,hsl(p.hue,36,52))
-      paint.addColorStop(.75,hsl(p.hue,49,26));paint.addColorStop(1,hsl(p.hue,56,16))
+      paint.addColorStop(0,hsl(lime,68,81));paint.addColorStop(.16,hsl(p.hue-40,55,70))
+      paint.addColorStop(.39,hsl(p.hue,60,56));paint.addColorStop(.70,hsl(p.hue+30,68,54))
+      paint.addColorStop(1,hsl(p.hue+62,63,53))
     }else{
       paint.addColorStop(0,hsl(j?p.hue:blush,32,j?70:78));paint.addColorStop(1,hsl(p.hue,40,52))
     }
@@ -126,7 +132,7 @@ export function render(ctx,phase,p){
     ctx.lineTo(W+8,H+8);ctx.fillStyle=paint;ctx.fill()
   }
   const glow=ctx.createRadialGradient(760,horizon-50,0,760,horizon-50,520)
-  glow.addColorStop(0,'hsla('+lime+' 92% 90% / .54)');glow.addColorStop(1,'transparent')
+  glow.addColorStop(0,'hsla('+lime+' 92% 90% / .54)');glow.addColorStop(1,'hsla('+lime+' 92% 90% / 0)')
   ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)
   let split=field.findIndex(f=>f.z>=travel)
   if(split<0)split=field.length
