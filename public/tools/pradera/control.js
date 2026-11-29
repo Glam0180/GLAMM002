@@ -1,4 +1,4 @@
-import { render, defaults } from './scene.js'
+import { render, defaults, palette } from './scene.js'
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -23,7 +23,7 @@ const groups = [
   ['Óptica', [['lens','Ojo de pez',0,1,.01],['mist','Difuminado de fondo',0,1,.01]]],
   ['Campo', [['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tríada · tono base (°)',0,359,1]]]
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
 ]
 for (const [section,controls] of groups) {
   const heading = document.createElement('div')
@@ -42,9 +42,9 @@ for (const [section,controls] of groups) {
       output.value=input.value
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
       if(key==='hue') {
-        const stops=[0,120,240].flatMap((h,i)=>[
-          'hsl('+(h+settings.hue)+' 76% 60%) '+(i*100/3)+'%',
-          'hsl('+(h+settings.hue)+' 76% 60%) '+((i+1)*100/3)+'%'
+        const {blue,rose,gold}=palette(settings.hue)
+        const stops=[blue,rose,gold].flatMap((color,i)=>[
+          color+' '+(i*100/3)+'%', color+' '+((i+1)*100/3)+'%'
         ])
         output.style.borderImage='linear-gradient(90deg,'+stops.join(',')+') 1'
         output.style.borderBottom='4px solid'

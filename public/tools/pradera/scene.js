@@ -12,63 +12,75 @@ const field=Array.from({length:4800},(_,i)=>({
   scale:.56+.6*random(),phase:random()*TAU,keep:random()
 })).sort((a,b)=>a.z-b.z)
 const hsl=(h,s,l)=>'hsl('+h+' '+s+'% '+l+'%)'
+const pigments={
+  blue:[197.14,58.57,50.78],
+  apricot:[32.38,88.73,72.16],
+  gold:[37.19,95.05,60.39],
+  peach:[11.79,75.68,85.49],
+  ink:[285.00,10.53,14.90],
+  plum:[315.65,22.77,39.61],
+  rose:[344.76,52.94,76.67],
+  paper:[30.97,47.69,87.25],
+  sand:[39.33,86.54,79.61],
+  orange:[32.54,94.37,58.24],
+  mint:[158.33,36.00,80.39],
+  red:[11.47,91.89,56.47]
+}
+export function palette(hue){
+  return Object.fromEntries(Object.entries(pigments).map(([name,[h,s,l]])=>[name,hsl(h+hue-defaults.hue,s,l)]))
+}
 function ellipse(c,x,y,rx,ry,rotation,fill){
   c.beginPath();c.ellipse(x,y,rx,ry,rotation,0,TAU);c.fillStyle=fill;c.fill()
 }
 // Las motas se imprimen en el sprite: viajan con su sombra y no parpadean.
 function daisy(index,hue,noise){
   const c=surface(184,236), g=c.getContext('2d'), r=rng(700+index)
-  const blush=hue+120, pollen=hue+240
-  const x=80+(r()-.5)*43, y=54+r()*20
-  const tilt=(r()-.5)*1.3, squash=.46+.48*r()
-  const stem=g.createLinearGradient(0,y,0,226)
-  stem.addColorStop(0,hsl(hue-25,72,63))
-  stem.addColorStop(.52,hsl(hue+18,67,44))
-  stem.addColorStop(1,hsl(hue+60,61,42))
-  g.lineWidth=2.8;g.strokeStyle=stem
-  g.beginPath();g.moveTo(89,223);g.bezierCurveTo(98,163,x-12,120,x,y);g.stroke()
+  const col=palette(hue), x=78+(r()-.5)*39, y=53+r()*18
+  const tilt=(r()-.5)*1.25, squash=.42+.49*r()
+  g.lineCap='round';g.lineJoin='round'
+  g.beginPath();g.moveTo(89,223);g.bezierCurveTo(100,164,x-12,118,x,y)
+  g.strokeStyle=col.ink;g.lineWidth=4;g.stroke()
+  g.strokeStyle=col.mint;g.lineWidth=1.6;g.stroke()
   for(let j=0;j<3;j++){
-    g.save();g.translate(89+(x-89)*j/4,204-j*35);g.scale(j%2?-1:1,1)
-    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(8,-24,24,-24,34,-49)
-    g.quadraticCurveTo(35,-15,0,0);g.fillStyle=stem;g.fill();g.restore()
+    g.save();g.translate(89+(x-89)*j/4,203-j*34);g.scale(j%2?-1:1,1)
+    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(7,-23,25,-29,35,-47)
+    g.quadraticCurveTo(32,-15,0,0);g.fillStyle=col.mint;g.fill()
+    g.lineWidth=1.1;g.strokeStyle=col.ink;g.stroke()
+    g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(14,-20,31,-40)
+    g.quadraticCurveTo(21,-13,0,0);g.fillStyle=col.plum;g.fill();g.restore()
   }
   g.translate(x,y);g.rotate(tilt);g.scale(1,squash)
-  const count=8+index%3
-  for(let tier=0;tier<2;tier++)for(let i=0;i<count;i++){
-    g.save();g.rotate(TAU*(i+tier*.48)/count+(r()-.5)*.15)
-    const length=(tier?43:50)*(1+.17*r()), width=(tier?10:14)*(1+.2*r())
-    g.beginPath();g.moveTo(3,-2)
-    g.bezierCurveTo(15,-width*.38,length*.76,-width*1.38,length-3,-width)
-    g.quadraticCurveTo(length+4,-width*.8,length-1,-width*.28)
-    g.quadraticCurveTo(length+8,width*.11,length-2,width*.55)
-    g.quadraticCurveTo(length-2,width*1.12,length*.75,width*.91)
-    g.quadraticCurveTo(length*.45,width*.93,3,2);g.closePath()
-    const silk=g.createLinearGradient(4,-4,length,5)
-    silk.addColorStop(0,hsl(blush-35,70,57))
-    silk.addColorStop(.37,hsl(blush,tier?79:60,tier?85:72))
-    silk.addColorStop(.83,hsl(tier?pollen:blush,68,tier?96:91))
-    silk.addColorStop(1,hsl(blush,74,84))
-    g.fillStyle=silk;g.fill()
-    g.strokeStyle=hsl(blush,40,67);g.lineWidth=.55
-    for(let n=-1;n<=1;n++){g.beginPath();g.moveTo(7,n);g.quadraticCurveTo(length*.52,n*width*.7,length*.83,n*width*.48);g.stroke()}
+  const count=11+index%4
+  for(let i=0;i<count;i++){
+    g.save();g.rotate(TAU*i/count+(r()-.5)*.12)
+    const len=43+12*r(),w=8+3*r()
+    g.beginPath();g.moveTo(4,-2);g.bezierCurveTo(14,-w,len*.8,-w*1.5,len,-w*.45)
+    g.quadraticCurveTo(len+4,0,len-2,w*.4);g.quadraticCurveTo(len-5,w, len*.74,w*.94)
+    g.quadraticCurveTo(len*.44,w*1.15,4,2);g.closePath()
+    const wash=g.createLinearGradient(8,0,len,5)
+    wash.addColorStop(0,col.rose);wash.addColorStop(.47,col.peach);wash.addColorStop(1,col.paper)
+    g.fillStyle=wash;g.fill();g.lineWidth=1.3;g.strokeStyle=col.ink;g.stroke()
+    g.beginPath();g.moveTo(5,1);g.quadraticCurveTo(22,w*.46,len*.8,w*.38)
+    g.quadraticCurveTo(len*.44,w*.98,5,2);g.fillStyle=i%4===0?col.plum:col.rose;g.fill()
+    g.strokeStyle=col.plum;g.lineWidth=.6
+    for(let j=0;j<3;j++){g.beginPath();g.moveTo(12+j*3,1+j*.6);g.lineTo(17+j*3,1+j*1.2);g.stroke()}
     g.restore()
   }
-  const disk=g.createRadialGradient(-3,-4,1,0,1,12)
-  disk.addColorStop(0,hsl(pollen+4,96,85));disk.addColorStop(.62,hsl(pollen-8,94,61));disk.addColorStop(1,hsl(pollen-33,86,48))
-  ellipse(g,0,0,11,12,0,disk)
-  for(let i=0;i<42;i++){const a=i*2.4,rad=Math.sqrt(i)*1.35
-    ellipse(g,Math.cos(a)*rad,Math.sin(a)*rad,1,.75,0,hsl(i%3?pollen:pollen-38,78,i%3?80:46))}
+  ellipse(g,0,0,12,12,0,col.ink);ellipse(g,-.5,-1,10.8,10.3,0,col.orange)
+  ellipse(g,-2,-3,7.8,6.8,0,col.gold)
+  for(let i=0;i<20;i++){const a=i*2.4,rad=Math.sqrt(i)*1.85
+    ellipse(g,Math.cos(a)*rad,Math.sin(a)*rad,.95,.65,0,i%3?col.red:col.paper)}
   return c
 }
 function groundShadow(hue,noise){
   const c=surface(160,48),g=c.getContext('2d'),r=rng(33)
   g.translate(80,24);g.scale(1,.23)
   const wash=g.createRadialGradient(0,0,0,0,0,76)
-  wash.addColorStop(0,'hsla('+(hue+75)+' 76% 43% / .64)')
-  wash.addColorStop(.56,'hsla('+(hue+63)+' 72% 55% / .32)')
-  wash.addColorStop(1,'hsla('+(hue+63)+' 72% 55% / 0)')
+  wash.addColorStop(0,'hsla('+(hue+130)+' 32% 38% / .64)')
+  wash.addColorStop(.56,'hsla('+(hue+141)+' 41% 58% / .32)')
+  wash.addColorStop(1,'hsla('+(hue+141)+' 41% 58% / 0)')
   g.fillStyle=wash;g.fillRect(-78,-78,156,156)
-  g.globalAlpha=noise*.30;g.fillStyle=hsl(hue+80,67,45)
+  g.globalAlpha=noise*.30;g.fillStyle=hsl(hue+138,41,37)
   for(let i=0;i<650;i++){const a=r()*TAU,rad=r()*64;g.fillRect(Math.cos(a)*rad,Math.sin(a)*rad,1.8,2)}
   return c
 }
@@ -94,6 +106,7 @@ let cached={}
 function artwork(p){
   if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist){
     cached={hue:p.hue,noise:p.noise,flowers:Array.from({length:12},(_,i)=>daisy(i,p.hue,p.noise)),shadow:groundShadow(p.hue,p.noise)}
+    cached.colors=palette(p.hue)
     cached.mist=p.mist
     cached.distant=cached.flowers.map(sprite=>{
       const c=surface(sprite.width,sprite.height),g=c.getContext('2d')
@@ -104,36 +117,41 @@ function artwork(p){
 }
 export function render(ctx,phase,p){
   phase%=1
-  const art=artwork(p), blush=p.hue+120, lime=p.hue+240
+  const art=artwork(p), col=art.colors
   const horizon=H*p.horizon/100, travel=phase*p.laps*DEPTH%DEPTH
   ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
-  const sky=ctx.createLinearGradient(0,0,0,horizon+110)
-  sky.addColorStop(0,hsl(p.hue+25,75,55));sky.addColorStop(.50,hsl(p.hue,66,72))
-  sky.addColorStop(.80,hsl(p.hue-29,62,84));sky.addColorStop(1,hsl(lime,80,89))
+  const sky=ctx.createLinearGradient(0,0,0,horizon+15)
+  sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
+  sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H)
   ctx.globalAlpha=p.clouds
   for(let x=(phase-1)*960;x<W;x+=960)ctx.drawImage(skyPrint,x,15,960,horizon*.9)
   ctx.globalAlpha=1
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
-  for(let j=0;j<3;j++){
-    const paint=ctx.createLinearGradient(0,horizon-45,0,H)
-    if(j===2){
-      paint.addColorStop(0,hsl(lime,68,81));paint.addColorStop(.16,hsl(p.hue-40,55,70))
-      paint.addColorStop(.39,hsl(p.hue,60,56));paint.addColorStop(.70,hsl(p.hue+30,68,54))
-      paint.addColorStop(1,hsl(p.hue+62,63,53))
-    }else{
-      paint.addColorStop(0,hsl(j?p.hue:blush,32,j?70:78));paint.addColorStop(1,hsl(p.hue,40,52))
-    }
-    ctx.beginPath();ctx.moveTo(-8,H+8)
-    for(let x=-8;x<W+9;x+=4){
-      const ridge=j===2?0:(2-j)*(12+8*Math.sin(x*.008+j)+4*Math.sin(x*.023))
-      ctx.lineTo(x,horizon+bend(x)-ridge)
-    }
-    ctx.lineTo(W+8,H+8);ctx.fillStyle=paint;ctx.fill()
+  const ridge=[[0,36],[.11,73],[.18,43],[.25,65],[.37,18],[.47,43],[.55,22],[.67,67],[.79,111],[.85,89],[.93,54],[1,63]]
+  const ledge=ridge.map(([u,h])=>[u*W,horizon+bend(u*W)-h])
+  ctx.beginPath();ctx.moveTo(0,horizon+130)
+  for(const [x,y] of ledge)ctx.lineTo(x,y)
+  ctx.lineTo(W,horizon+130);ctx.fillStyle=col.rose;ctx.fill();ctx.strokeStyle=col.plum;ctx.lineWidth=2;ctx.stroke()
+  for(let i=1;i<ledge.length-1;i++){
+    const [x,y]=ledge[i],[px,py]=ledge[i-1]
+    if(ridge[i][1]<ridge[i-1][1])continue
+    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y)
+    ctx.lineTo(x-13,y+16);ctx.lineTo(x-11,y+12);ctx.lineTo(x-24,y+39)
+    ctx.lineTo(x-19,y+33);ctx.lineTo(x-44,horizon+bend(x)+4);ctx.lineTo(px-40,horizon+bend(px)+4)
+    ctx.fillStyle=col.plum;ctx.fill()
+    ctx.strokeStyle=col.plum;ctx.lineWidth=1
+    for(let k=0;k<5;k++){ctx.beginPath();ctx.moveTo(x+4+k*3,y+12+k*4);ctx.lineTo(x+11+k*3,y+23+k*4);ctx.stroke()}
   }
-  const glow=ctx.createRadialGradient(760,horizon-50,0,760,horizon-50,520)
-  glow.addColorStop(0,'hsla('+lime+' 92% 90% / .54)');glow.addColorStop(1,'hsla('+lime+' 92% 90% / 0)')
-  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)
+  const earth=ctx.createLinearGradient(0,horizon,0,H)
+  earth.addColorStop(0,col.orange);earth.addColorStop(.19,col.sand)
+  earth.addColorStop(.50,col.peach);earth.addColorStop(.85,col.rose);earth.addColorStop(1,col.mint)
+  ctx.beginPath();ctx.moveTo(0,H)
+  for(let x=0;x<=W;x+=4)ctx.lineTo(x,horizon+bend(x))
+  ctx.lineTo(W,H);ctx.fillStyle=earth;ctx.fill()
+  ctx.beginPath()
+  for(let x=0;x<=W;x+=4)ctx.lineTo(x,horizon+bend(x))
+  ctx.strokeStyle=col.plum;ctx.lineWidth=1.4;ctx.stroke()
   let split=field.findIndex(f=>f.z>=travel)
   if(split<0)split=field.length
   for(let k=0;k<field.length;k++){
