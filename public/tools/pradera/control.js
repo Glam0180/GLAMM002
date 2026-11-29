@@ -20,9 +20,10 @@ const context = canvas.getContext('2d', { alpha: false })
 const groups = [
   ['Recorrido', [['duration','Duración (s)',3,24,.5],['laps','Avances por loop',1,4,1],
     ['horizon','Altura del horizonte (%)',24,65,1],['camera','Altura de cámara',1,2.3,.05]]],
+  ['Óptica', [['lens','Ojo de pez',0,1,.01],['mist','Difuminado de fondo',0,1,.01]]],
   ['Campo', [['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tono del cielo (°)',0,359,1]]]
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tríada · tono base (°)',0,359,1]]]
 ]
 for (const [section,controls] of groups) {
   const heading = document.createElement('div')
@@ -41,9 +42,9 @@ for (const [section,controls] of groups) {
       output.value=input.value
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
       if(key==='hue') {
-        const stops=[0,180].flatMap((h,i)=>[
-          'hsl('+(h+settings.hue)+' 76% 60%) '+(i*50)+'%',
-          'hsl('+(h+settings.hue)+' 76% 60%) '+((i+1)*50)+'%'
+        const stops=[0,120,240].flatMap((h,i)=>[
+          'hsl('+(h+settings.hue)+' 76% 60%) '+(i*100/3)+'%',
+          'hsl('+(h+settings.hue)+' 76% 60%) '+((i+1)*100/3)+'%'
         ])
         output.style.borderImage='linear-gradient(90deg,'+stops.join(',')+') 1'
         output.style.borderBottom='4px solid'

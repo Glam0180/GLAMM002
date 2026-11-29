@@ -3,7 +3,7 @@ export const TOOLS = [
     id: 'pradera',
     slug: 'pradera',
     name: 'Pradera',
-    description: 'Un viaje infinito entre margaritas en 2D. Cielo ASCII, sombras granuladas y colores complementarios.',
+    description: 'Un viaje infinito entre margaritas en 2D. Cielo ASCII, margaritas nacaradas y una tríada de color bajo una lente ojo de pez.',
     category: 'interaction',
     status: 'live',
     tech: ['Canvas API', 'WebCodecs'],
