@@ -19,7 +19,12 @@ const canvas = $('poster')
 const context = canvas.getContext('2d', { alpha: false })
 const groups = [
   ['Recorrido', [['duration','Duración (s)',3,24,.5],['laps','Avances por loop',1,4,1],
-    ['horizon','Altura del horizonte (%)',24,65,1],['camera','Altura de cámara',1,2.3,.05]]],
+    ['horizon','Altura del horizonte (%)',24,65,1],['camera','Altura de cámara',.35,3.5,.05]]],
+  ['Punto de fuga y cámara', [
+    ['yaw','Fuga X · giro (°)',-70,70,.5],['pitch','Fuga Y · inclinación (°)',-45,45,.5],
+    ['roll','Rotación del horizonte (°)',-180,180,.5],['fov','Campo de visión (°)',30,130,1],
+    ['camX','Posición lateral',-5,5,.05],['sway','Balanceo por loop',0,4,.05],
+    ['spins','Vueltas por loop',-2,2,1]]],
   ['Óptica', [['lens','Ojo de pez',0,1,.01],['mist','Difuminado de fondo',0,1,.01]]],
   ['Campo', [['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
@@ -36,7 +41,7 @@ for (const [section,controls] of groups) {
     row.innerHTML='<span class="y-lab"><span></span><output></output></span><input type="range">'
     const input=row.querySelector('input'), output=row.querySelector('output')
     row.querySelector('.y-lab span').textContent=label
-    Object.assign(input,{min,max,step,value:settings[key]})
+    Object.assign(input,{id:'pradera-'+key,min,max,step,value:settings[key]})
     function update() {
       settings[key]=Number(input.value)
       output.value=input.value
@@ -55,6 +60,16 @@ for (const [section,controls] of groups) {
     $('sliders').append(row)
   }
 }
+const resetCamera=document.createElement('button')
+resetCamera.className='cam-btn'
+resetCamera.textContent='RESTABLECER CÁMARA'
+resetCamera.onclick=()=>{
+  for(const key of ['yaw','pitch','roll','fov','camX','sway','spins','lens','camera','horizon']){
+    const input=document.getElementById('pradera-'+key)
+    input.value=defaults[key];input.dispatchEvent(new Event('input'))
+  }
+}
+document.getElementById('pradera-spins').closest('label').after(resetCamera)
 let playing=true, exporting=false, phase=0, previous=performance.now()
 function frame(now) {
   if(playing && !exporting) phase=(phase+(now-previous)/(settings.duration*1000))%1

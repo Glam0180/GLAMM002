@@ -1,4 +1,4 @@
-export const defaults={duration:10,laps:1,horizon:39,camera:1.6,density:.85,size:1.1,wind:.5,noise:.36,clouds:.45,hue:184,lens:.72,mist:.65}
+export const defaults={duration:10,laps:1,horizon:39,camera:1.6,density:.85,size:1.1,wind:.5,noise:.36,clouds:.45,hue:184,lens:.72,mist:.65, yaw:0,pitch:0,roll:0,fov:82,camX:0,sway:0,spins:0}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -118,24 +118,42 @@ function artwork(p){
 export function render(ctx,phase,p){
   phase%=1
   const art=artwork(p), col=art.colors
-  const horizon=H*p.horizon/100, travel=phase*p.laps*DEPTH%DEPTH
+  const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
+  const focal=830*Math.tan(41*rad)/Math.tan(p.fov*rad/2)
+  const yaw=p.yaw*rad, pitch=p.pitch*rad
+  const lateral=p.camX+p.sway*Math.sin(phase*TAU)
+  const horizon=H*p.horizon/100+focal*Math.tan(pitch)
+  const roll=(p.roll+phase*p.spins*360)*rad
+  // Un cuadrado circunscrito cubre el formato vertical aun con el horizonte invertido.
+  const radius=Math.ceil(Math.hypot(W,H)/2)+8
+  const left=W/2-radius,right=W/2+radius,top=H/2-radius,bottom=H/2+radius
   ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
-  const sky=ctx.createLinearGradient(0,0,0,horizon+15)
+  ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.translate(-W/2,-H/2)
+  const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
   sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
   sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
-  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H)
+  ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
   ctx.globalAlpha=p.clouds
-  for(let x=(phase-1)*960;x<W;x+=960)ctx.drawImage(skyPrint,x,15,960,horizon*.9)
+  const panorama=-focal*yaw
+  for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
+    ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
   ctx.globalAlpha=1
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
   const ridge=[[0,36],[.11,73],[.18,43],[.25,65],[.37,18],[.47,43],[.55,22],[.67,67],[.79,111],[.85,89],[.93,54],[1,63]]
-  const ledge=ridge.map(([u,h])=>[u*W,horizon+bend(u*W)-h])
-  ctx.beginPath();ctx.moveTo(0,horizon+130)
+  const groundBottom=Math.max(bottom,horizon+bend(right)+100)
+  const ledge=[]
+  for(let tile=Math.floor((left-panorama)/W);tile<=Math.ceil((right-panorama)/W);tile++){
+    for(const [u,h] of ridge.slice(0,-1)){
+      const x=(tile+u)*W+panorama
+      ledge.push([x,horizon+bend(x)-h,h])
+    }
+  }
+  ctx.beginPath();ctx.moveTo(ledge[0][0],groundBottom)
   for(const [x,y] of ledge)ctx.lineTo(x,y)
-  ctx.lineTo(W,horizon+130);ctx.fillStyle=col.rose;ctx.fill();ctx.strokeStyle=col.plum;ctx.lineWidth=2;ctx.stroke()
+  ctx.lineTo(ledge.at(-1)[0],groundBottom);ctx.fillStyle=col.rose;ctx.fill();ctx.strokeStyle=col.plum;ctx.lineWidth=2;ctx.stroke()
   for(let i=1;i<ledge.length-1;i++){
     const [x,y]=ledge[i],[px,py]=ledge[i-1]
-    if(ridge[i][1]<ridge[i-1][1])continue
+    if(ledge[i][2]<ledge[i-1][2])continue
     ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y)
     ctx.lineTo(x-13,y+16);ctx.lineTo(x-11,y+12);ctx.lineTo(x-24,y+39)
     ctx.lineTo(x-19,y+33);ctx.lineTo(x-44,horizon+bend(x)+4);ctx.lineTo(px-40,horizon+bend(px)+4)
@@ -143,14 +161,14 @@ export function render(ctx,phase,p){
     ctx.strokeStyle=col.plum;ctx.lineWidth=1
     for(let k=0;k<5;k++){ctx.beginPath();ctx.moveTo(x+4+k*3,y+12+k*4);ctx.lineTo(x+11+k*3,y+23+k*4);ctx.stroke()}
   }
-  const earth=ctx.createLinearGradient(0,horizon,0,H)
+  const earth=ctx.createLinearGradient(0,horizon,0,horizon+H*(1-p.horizon/100))
   earth.addColorStop(0,col.orange);earth.addColorStop(.19,col.sand)
   earth.addColorStop(.50,col.peach);earth.addColorStop(.85,col.rose);earth.addColorStop(1,col.mint)
-  ctx.beginPath();ctx.moveTo(0,H)
-  for(let x=0;x<=W;x+=4)ctx.lineTo(x,horizon+bend(x))
-  ctx.lineTo(W,H);ctx.fillStyle=earth;ctx.fill()
+  ctx.beginPath();ctx.moveTo(left,groundBottom)
+  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
+  ctx.lineTo(right,groundBottom);ctx.fillStyle=earth;ctx.fill()
   ctx.beginPath()
-  for(let x=0;x<=W;x+=4)ctx.lineTo(x,horizon+bend(x))
+  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
   ctx.strokeStyle=col.plum;ctx.lineWidth=1.4;ctx.stroke()
   let split=field.findIndex(f=>f.z>=travel)
   if(split<0)split=field.length
@@ -159,13 +177,17 @@ export function render(ctx,phase,p){
     if(f.keep>p.density/1.5)continue
     const depth=(f.z-travel+DEPTH)%DEPTH
     if(depth<.12)continue
-    const flat=f.x/depth
+    const side=f.x-lateral
+    const forward=depth*Math.cos(yaw)+side*Math.sin(yaw)
+    const z=forward*Math.cos(pitch)-p.camera*Math.sin(pitch)
+    if(z<.18)continue
+    const flat=(side*Math.cos(yaw)-depth*Math.sin(yaw))/z
     const angle=Math.atan(flat)
-    const x=540+830*((1-p.lens)*flat+p.lens*angle)
-    const scale=830/depth*((1-p.lens)+p.lens*Math.cos(angle))
-    const foot=horizon+bend(x)+p.camera*scale
+    const x=W/2+focal*((1-p.lens)*flat+p.lens*angle)
+    const scale=focal/z*((1-p.lens)+p.lens*Math.cos(angle))
+    const foot=horizon+bend(x)+p.camera*scale/Math.cos(pitch)
     const zoom=scale*.0037*f.scale*p.size, height=236*zoom
-    if(x+115*zoom<0 || x-115*zoom>W || foot-height>H+8)continue
+    if(x+120*zoom<left || x-120*zoom>right || foot-height>bottom+8 || foot+height<top)continue
     ctx.globalAlpha=Math.min(1,(DEPTH-depth)/2.4)*(1-p.mist*.76*(depth/DEPTH)**.8)
     ctx.drawImage(art.shadow,x-125*zoom,foot-13*zoom,158*zoom,23*zoom)
     const lean=p.wind*.047*Math.sin(phase*TAU+f.phase)
