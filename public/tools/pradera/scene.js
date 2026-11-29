@@ -1,4 +1,4 @@
-export const defaults={duration:10,laps:1,horizon:39,camera:1.6,density:.85,size:1.1,wind:.5,noise:.36,clouds:.45,hue:184,lens:.72,mist:.65, yaw:0,pitch:0,roll:0,fov:82,camX:0,sway:0,spins:0}
+export const defaults={duration:10,laps:1,horizon:39,camera:1.6,density:.85,size:1.1,wind:.5,noise:.36,clouds:.45,hue:184,lens:.72,mist:.65, yaw:0,pitch:0,roll:0,fov:2*Math.atan(540/830)*180/Math.PI,camX:0,sway:0,spins:0,squeeze:1,perspective:1}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -119,16 +119,16 @@ export function render(ctx,phase,p){
   phase%=1
   const art=artwork(p), col=art.colors
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
-  const focal=830*Math.tan(41*rad)/Math.tan(p.fov*rad/2)
+  const focal=(W/2)/Math.tan(p.fov*rad/2)
   const yaw=p.yaw*rad, pitch=p.pitch*rad
   const lateral=p.camX+p.sway*Math.sin(phase*TAU)
   const horizon=H*p.horizon/100+focal*Math.tan(pitch)
   const roll=(p.roll+phase*p.spins*360)*rad
   // Un cuadrado circunscrito cubre el formato vertical aun con el horizonte invertido.
   const radius=Math.ceil(Math.hypot(W,H)/2)+8
-  const left=W/2-radius,right=W/2+radius,top=H/2-radius,bottom=H/2+radius
+  const left=W/2-radius*p.squeeze,right=W/2+radius*p.squeeze,top=H/2-radius,bottom=H/2+radius
   ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
-  ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.translate(-W/2,-H/2)
+  ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.scale(1/p.squeeze,1);ctx.translate(-W/2,-H/2)
   const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
   sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
   sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
@@ -181,14 +181,17 @@ export function render(ctx,phase,p){
     const forward=depth*Math.cos(yaw)+side*Math.sin(yaw)
     const z=forward*Math.cos(pitch)-p.camera*Math.sin(pitch)
     if(z<.18)continue
-    const flat=(side*Math.cos(yaw)-depth*Math.sin(yaw))/z
+    // La distancia de referencia mantiene estable el plano medio al cambiar la fuga.
+    const opticalDepth=p.perspective===1 ? z : 9*Math.pow(z/9,p.perspective)
+    const flat=(side*Math.cos(yaw)-depth*Math.sin(yaw))/opticalDepth
     const angle=Math.atan(flat)
     const x=W/2+focal*((1-p.lens)*flat+p.lens*angle)
-    const scale=focal/z*((1-p.lens)+p.lens*Math.cos(angle))
+    const scale=focal/opticalDepth*((1-p.lens)+p.lens*Math.cos(angle))
     const foot=horizon+bend(x)+p.camera*scale/Math.cos(pitch)
     const zoom=scale*.0037*f.scale*p.size, height=236*zoom
     if(x+120*zoom<left || x-120*zoom>right || foot-height>bottom+8 || foot+height<top)continue
-    ctx.globalAlpha=Math.min(1,(DEPTH-depth)/2.4)*(1-p.mist*.76*(depth/DEPTH)**.8)
+    const nearFade=1-Math.max(0,1-depth)*Math.max(0,1-p.perspective)
+    ctx.globalAlpha=nearFade*Math.min(1,(DEPTH-depth)/2.4)*(1-p.mist*.76*(depth/DEPTH)**.8)
     ctx.drawImage(art.shadow,x-125*zoom,foot-13*zoom,158*zoom,23*zoom)
     const lean=p.wind*.047*Math.sin(phase*TAU+f.phase)
     ctx.save();ctx.translate(x,foot);ctx.transform(1,0,lean,1,0,0)

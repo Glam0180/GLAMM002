@@ -18,18 +18,27 @@ const settings = { ...defaults }
 const canvas = $('poster')
 const context = canvas.getContext('2d', { alpha: false })
 const groups = [
+  ['Lente y proyección', [
+    ['focalMM','Distancia focal · equiv. 35 mm',8,140,.1],
+    ['fov','Campo de visión horizontal (°)',14.7,132.1,.1],
+    ['perspective','Profundidad · plana ↔ exagerada',.10,1.85,.01],
+    ['squeeze','Compresión anamórfica (×)',.6,2.4,.05],
+    ['lens','Curvatura · ojo de pez',0,1,.01],['mist','Difuminado de fondo',0,1,.01]]],
   ['Recorrido', [['duration','Duración (s)',3,24,.5],['laps','Avances por loop',1,4,1],
     ['horizon','Altura del horizonte (%)',24,65,1],['camera','Altura de cámara',.35,3.5,.05]]],
   ['Punto de fuga y cámara', [
     ['yaw','Fuga X · giro (°)',-70,70,.5],['pitch','Fuga Y · inclinación (°)',-45,45,.5],
-    ['roll','Rotación del horizonte (°)',-180,180,.5],['fov','Campo de visión (°)',30,130,1],
+    ['roll','Rotación del horizonte (°)',-180,180,.5],
     ['camX','Posición lateral',-5,5,.05],['sway','Balanceo por loop',0,4,.05],
     ['spins','Vueltas por loop',-2,2,1]]],
-  ['Óptica', [['lens','Ojo de pez',0,1,.01],['mist','Difuminado de fondo',0,1,.01]]],
   ['Campo', [['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
 ]
+const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)
+const fovFromFocal=mm=>2*Math.atan(18/mm)*180/Math.PI
+settings.focalMM=focalFromFov(settings.fov)
+const paints={}
 for (const [section,controls] of groups) {
   const heading = document.createElement('div')
   heading.className='y-sec'
@@ -42,9 +51,9 @@ for (const [section,controls] of groups) {
     const input=row.querySelector('input'), output=row.querySelector('output')
     row.querySelector('.y-lab span').textContent=label
     Object.assign(input,{id:'pradera-'+key,min,max,step,value:settings[key]})
-    function update() {
-      settings[key]=Number(input.value)
-      output.value=input.value
+    function paint() {
+      input.value=settings[key]
+      output.value=input.value+(key==='focalMM' ? ' mm' : '')
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
       if(key==='hue') {
         const {blue,rose,gold}=palette(settings.hue)
@@ -55,8 +64,14 @@ for (const [section,controls] of groups) {
         output.style.borderBottom='4px solid'
       }
     }
-    input.addEventListener('input',update)
-    update()
+    paints[key]=paint
+    input.addEventListener('input',()=>{
+      settings[key]=Number(input.value)
+      if(key==='focalMM'){settings.fov=fovFromFocal(settings.focalMM);paints.fov()}
+      if(key==='fov'){settings.focalMM=focalFromFov(settings.fov);paints.focalMM()}
+      paint()
+    })
+    paint()
     $('sliders').append(row)
   }
 }
@@ -64,7 +79,7 @@ const resetCamera=document.createElement('button')
 resetCamera.className='cam-btn'
 resetCamera.textContent='RESTABLECER CÁMARA'
 resetCamera.onclick=()=>{
-  for(const key of ['yaw','pitch','roll','fov','camX','sway','spins','lens','camera','horizon']){
+  for(const key of ['squeeze','perspective','mist','yaw','pitch','roll','fov','camX','sway','spins','lens','camera','horizon']){
     const input=document.getElementById('pradera-'+key)
     input.value=defaults[key];input.dispatchEvent(new Event('input'))
   }
