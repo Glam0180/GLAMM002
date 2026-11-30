@@ -36,7 +36,7 @@ const groups = [
     ['spins','Vueltas por loop',-2,2,1]]],
   ['Ticker · POR AMARTE', [
     ['tickerSize','Tamaño de letra',64,300,1],['tickerY','Altura en el cielo (%)',12,100,1],
-    ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
+    ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerHeight','Alto de letra (×)',.5,3,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
     ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
     ['echoFade','Opacidad de ecos',0,1,.01]]],

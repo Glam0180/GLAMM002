@@ -1,6 +1,6 @@
 export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerWidth:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -136,20 +136,22 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   const origin=70/p.tickerWidth+spacing*(p.tickerOffset/100+phase*p.tickerSpeed)
   const first=origin+Math.floor((left-origin)/spacing)*spacing
   const y=horizon-H*p.horizon/100*p.tickerY/100
-  const top=y-metrics.actualBoundingBoxAscent
+  ctx.translate(0,y)
+  ctx.scale(1,p.tickerHeight)
+  const top=-metrics.actualBoundingBoxAscent
   const warm=hsl(p.hue+27,65,44), shadow=hsl(p.hue+41,63,22)
-  const ink=ctx.createLinearGradient(0,top,0,y)
+  const ink=ctx.createLinearGradient(0,top,0,0)
   ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+29,62,33));ink.addColorStop(1,shadow)
   ctx.lineJoin='round'
   for(let x=first-spacing;x<right+spacing;x+=spacing){
     ctx.lineWidth=outline+weight;ctx.strokeStyle=shadow
     for(let k=p.echoes;k>0;k--){
       ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
-      ctx.strokeText(text,x-k*p.echoGap,y+k*p.echoGap)
+      ctx.strokeText(text,x-k*p.echoGap,k*p.echoGap/p.tickerHeight)
     }
-    ctx.globalAlpha=1;ctx.lineWidth=2*outline+weight;ctx.strokeText(text,x,y)
-    if(weight>0){ctx.strokeStyle=ink;ctx.lineWidth=weight;ctx.strokeText(text,x,y)}
-    ctx.fillStyle=ink;ctx.fillText(text,x,y)
+    ctx.globalAlpha=1;ctx.lineWidth=2*outline+weight;ctx.strokeText(text,x,0)
+    if(weight>0){ctx.strokeStyle=ink;ctx.lineWidth=weight;ctx.strokeText(text,x,0)}
+    ctx.fillStyle=ink;ctx.fillText(text,x,0)
   }
   ctx.restore()
 }
