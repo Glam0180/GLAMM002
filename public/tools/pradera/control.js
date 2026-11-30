@@ -40,7 +40,7 @@ const groups = [
     ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
     ['echoFade','Opacidad de ecos',0,1,.01]]],
-  ['Campo', [['beats','Ciclos de color por loop',0,6,1],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
+  ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
 ]

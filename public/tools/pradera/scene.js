@@ -1,6 +1,6 @@
 export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -155,10 +155,46 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   }
   ctx.restore()
 }
+function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
+  const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
+  sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
+  sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
+  ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
+  ctx.globalAlpha=p.clouds
+  for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
+    ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
+  ctx.globalAlpha=1
+  drawTicker(ctx,phase,p,left,right,horizon)
+}
+const skyLayer=surface(1,1)
+function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,bend){
+  if(!p.lens){
+    paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama)
+    return
+  }
+  // El color que rodea la franja con nubes y letras es uniforme. Solo esa franja necesita rasterizarse.
+  const bandTop=Math.floor(Math.min(horizon-H*p.horizon/100-12,
+    horizon-H*p.horizon/100*p.tickerY/100-p.tickerSize*p.tickerHeight*1.6-32))
+  const bandBottom=Math.ceil(Math.max(horizon+32,horizon-H*p.horizon/100*p.tickerY/100+p.tickerSize*p.tickerHeight*.6+p.echoes*p.echoGap+32))
+  const width=Math.ceil(right-left),height=bandBottom-bandTop
+  if(skyLayer.width!==width)skyLayer.width=width
+  if(skyLayer.height!==height)skyLayer.height=height
+  const layer=skyLayer.getContext('2d',{alpha:false})
+  layer.setTransform(1,0,0,1,-left,-bandTop)
+  paintSky(layer,phase,p,col,left,left+width,bandTop,bandBottom,horizon,panorama)
+  ctx.fillStyle=hsl(p.hue+41,48,26);ctx.fillRect(left,top,width,bottom-top)
+  // Cada franja sigue la tangente local: los trazos oblicuos siguen siendo continuos.
+  for(let i=0;i<width;i+=16){
+    const n=Math.min(16,width-i),x=left+i,dy=bend(x)
+    ctx.save();ctx.translate(x,bandTop+dy);ctx.transform(1,(bend(x+n)-dy)/n,0,1,0,0)
+    ctx.drawImage(skyLayer,i,0,n,height,0,0,n+.35,height)
+    ctx.restore()
+  }
+}
 export function render(ctx,phase,p){
   phase-=Math.floor(phase)
   const art=artwork(p), col=art.colors
-  const beat=phase*p.beats*3,step=Math.floor(beat),blend=Math.min(1,Math.max(0,(beat%1-.82)/.18))
+  const beat=phase*p.beats*3
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
   const focal=(W/2)/Math.tan(p.fov*rad/2)
   const yaw=p.yaw*rad, pitch=p.pitch*rad
@@ -170,17 +206,9 @@ export function render(ctx,phase,p){
   const left=W/2-radius*p.squeeze,right=W/2+radius*p.squeeze,top=H/2-radius,bottom=H/2+radius
   ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
   ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.scale(1/p.squeeze,1);ctx.translate(-W/2,-H/2)
-  const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
-  sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
-  sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
-  ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
-  ctx.globalAlpha=p.clouds
   const panorama=-focal*yaw
-  for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
-    ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
-  ctx.globalAlpha=1
-  drawTicker(ctx,phase,p,left,right,horizon)
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
+  paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,bend)
   const ridge=[[0,36],[.11,73],[.18,43],[.25,65],[.37,18],[.47,43],[.55,22],[.67,67],[.79,111],[.85,89],[.93,54],[1,63]]
   const groundBottom=Math.max(bottom,horizon+bend(right)+100)
   const ledge=[]
@@ -235,11 +263,18 @@ export function render(ctx,phase,p){
     const nearFade=1-Math.max(0,1-depth)*Math.max(0,1-p.perspective)
     ctx.globalAlpha=nearFade*Math.min(1,(DEPTH-depth)/2.4)*(1-p.mist*.76*(depth/DEPTH)**.8)
     ctx.drawImage(art.shadow,x-125*zoom,foot-13*zoom,158*zoom,23*zoom)
-    const lean=p.wind*.047*Math.sin(phase*TAU+f.phase)
+    // Cada planta conserva su desfase y subdivisión al repetir el recorrido.
+    const rhythm=beat*(1+(f.variation%3===0?1:0))+f.phase/TAU*3
+    const pulse=p.beats ? p.disco*((1+Math.cos(rhythm*TAU))*.5)**5 : 0
+    const colorBeat=beat+(p.beats ? p.disco*(f.phase/TAU*2+f.keep) : 0)
+    const step=Math.floor(colorBeat),blend=Math.max(0,(colorBeat%1-.82)/.18)
+    const lean=pulse*.18*Math.sin(f.phase)+p.wind*.047*Math.sin(phase*TAU+f.phase)
     ctx.save();ctx.translate(x,foot);ctx.transform(1,0,lean,1,0,0)
     ctx.rotate(-p.lens*.33*angle)
+    ctx.scale(1+pulse*.07,1+pulse*.12)
     const sprites=depth>10 && p.mist>.01 ? art.distant : art.flowers
     const group=(f.variation%3+step)%3, slot=f.variation
+    ctx.globalAlpha*=1-(p.beats ? p.disco*.28*(1-pulse) : 0)
     ctx.drawImage(sprites[group*12+slot],-89*zoom,-223*zoom,184*zoom,height)
     if(blend>0){
       ctx.globalAlpha*=blend
