@@ -393,50 +393,53 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
     ctx.restore()
   }
 }
-// Perfiles periódicos de lomas asimétricas, dibujados del valle más lejano al más próximo.
+// Cordilleras geométricas: triángulos de lados rectos cuyas alturas siguen un compás
+// (alto, bajo, medio…). Cada capa tiene su propio número de picos para que los ritmos se crucen.
 const sierras=[
-  {base:64,peaks:[[.04,42,.12],[.32,57,.18],[.56,24,.06],[.78,79,.16]],haze:.76},
-  {base:40,peaks:[[.12,75,.17],[.41,29,.09],[.69,66,.20],[.93,35,.09]],haze:.51},
-  {base:22,peaks:[[.04,24,.08],[.28,43,.18],[.54,37,.12],[.86,57,.19]],haze:.28},
-  {base:7,peaks:[[.18,24,.15],[.47,12,.08],[.72,33,.17],[.96,14,.09]],haze:.08}
+  {base:58,count:11,rise:92,beat:[1,.46,.78,.34,.9,.58],haze:.76},
+  {base:36,count:8,rise:84,beat:[.62,1,.4,.82,.5],haze:.51},
+  {base:18,count:6,rise:70,beat:[.85,.45,1,.6],haze:.28},
+  {base:4,count:5,rise:52,beat:[.5,1,.7],haze:.08}
 ]
 const period=1600
-const contours=sierras.map(({base,peaks},layer)=>Array.from({length:256},(_,i)=>{
-  const u=i/256
-  let h=base
-  for(const [center,rise,width] of peaks){
-    const d=((u-center+1.5)%1)-.5
-    const slope=d/(width*(d<0?.77:1.18))
-    h+=rise*Math.exp(-2*slope*slope)
-  }
-  return h+2.5*Math.sin(TAU*(5*u+layer)) + 1.3*Math.sin(TAU*(13*u+.31*layer))
-}))
+// Cada pico se corre un poco del centro: las caras izquierda y derecha cambian de ancho con el compás.
+const peaks=sierras.map(({count,beat,rise,base},layer)=>Array.from({length:count},(_,i)=>({
+  valley:i/count, peak:(i+.5+.16*Math.sin(i*2.1+layer))/count,
+  height:base+rise*beat[i%beat.length], low:base*(.6+.2*((i+layer)%2))
+})))
 function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
-  const dx=period/256
-  for(const [layer,{haze}] of sierras.entries()){
+  for(const [layer,{haze,count}] of sierras.entries()){
     const offset=panorama*(.84+.05*layer)
-    const start=Math.floor((left-offset)/dx),end=Math.ceil((right-offset)/dx)
-    const ridge=new Path2D();ridge.moveTo(start*dx+offset,bottom)
-    for(let i=start;i<=end;i++){
-      const x=i*dx+offset
-      ridge.lineTo(x,horizon+bend(x)-contours[layer][(i%256+256)%256])
+    const first=Math.floor((left-offset)/period)-1,last=Math.ceil((right-offset)/period)
+    const ridge=new Path2D(),faces=[]
+    const at=(tile,u,h)=>{const x=(tile+u)*period+offset;return [x,horizon+bend(x)-h]}
+    ridge.moveTo(at(first,0,0)[0],bottom)
+    for(let tile=first;tile<=last;tile++)for(const [i,t] of peaks[layer].entries()){
+      const v=at(tile,t.valley,t.low),top=at(tile,t.peak,t.height)
+      const next=peaks[layer][(i+1)%count], v2=at(tile+(i+1===count?1:0),next.valley,next.low)
+      ridge.lineTo(...v);ridge.lineTo(...top)
+      // Faceta en sombra: triángulo recto entre el pico, el valle siguiente y la plomada del pico.
+      faces.push([top,v2,[top[0],Math.max(v[1],v2[1])]])
     }
-    ridge.lineTo(end*dx+offset,bottom);ridge.closePath()
+    const end=at(last+1,0,peaks[layer][0].low)
+    ridge.lineTo(...end);ridge.lineTo(end[0],bottom);ridge.closePath()
+    const facePath=new Path2D()
+    for(const f of faces){facePath.moveTo(...f[0]);for(const pt of f.slice(1))facePath.lineTo(...pt);facePath.closePath()}
+    ctx.save();ctx.clip(ridge)
     if(art.poster){
-      // Silueta negra y pasto desplazado dentro de ella: queda una sombra dura en las laderas.
-      ctx.fillStyle=ink;ctx.fill(ridge)
-      ctx.save();ctx.clip(ridge);ctx.translate(30,10)
       ctx.fillStyle=pattern(ctx,art,'grassTex');ctx.fill(ridge)
       ctx.globalAlpha=.18*haze;ctx.fillStyle=art.pc.skyLow;ctx.fill(ridge)
-      ctx.restore()
-      ctx.lineWidth=2.5;ctx.strokeStyle=ink;ctx.stroke(ridge)
-      continue
+      ctx.globalAlpha=.86;ctx.fillStyle=ink;ctx.fill(facePath)
+    }else{
+      const tone=col.ground+120*haze
+      const wash=ctx.createLinearGradient(0,horizon-150,0,horizon+48)
+      wash.addColorStop(0,hsl(tone,38-13*haze,35+49*haze))
+      wash.addColorStop(1,hsl(tone-6,42-16*haze,50+37*haze))
+      ctx.fillStyle=wash;ctx.fill(ridge)
+      ctx.globalAlpha=.22;ctx.fillStyle=hsl(tone+10,45,22);ctx.fill(facePath)
     }
-    const tone=col.ground+120*haze
-    const wash=ctx.createLinearGradient(0,horizon-138,0,horizon+48)
-    wash.addColorStop(0,hsl(tone,38-13*haze,35+49*haze))
-    wash.addColorStop(1,hsl(tone-6,42-16*haze,50+37*haze))
-    ctx.fillStyle=wash;ctx.fill(ridge)
+    ctx.restore()
+    if(art.poster){ctx.lineWidth=2.5;ctx.lineJoin='miter';ctx.strokeStyle=ink;ctx.stroke(ridge)}
   }
 }
 const turf=(()=>{const r=rng(4040);return Array.from({length:5200},(_,i)=>({x:(r()-.5)*47,z:r()*DEPTH,v:i%6,s:.7+.7*r()}))
