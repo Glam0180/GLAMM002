@@ -182,6 +182,42 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
     ctx.restore()
   }
 }
+// Perfiles periódicos de lomas asimétricas, dibujados del valle más lejano al más próximo.
+const sierras=[
+  {base:64,peaks:[[.04,42,.12],[.32,57,.18],[.56,24,.06],[.78,79,.16]],haze:.76},
+  {base:40,peaks:[[.12,75,.17],[.41,29,.09],[.69,66,.20],[.93,35,.09]],haze:.51},
+  {base:22,peaks:[[.04,24,.08],[.28,43,.18],[.54,37,.12],[.86,57,.19]],haze:.28},
+  {base:7,peaks:[[.18,24,.15],[.47,12,.08],[.72,33,.17],[.96,14,.09]],haze:.08}
+]
+const period=1600
+const contours=sierras.map(({base,peaks},layer)=>Array.from({length:256},(_,i)=>{
+  const u=i/256
+  let h=base
+  for(const [center,rise,width] of peaks){
+    const d=((u-center+1.5)%1)-.5
+    const slope=d/(width*(d<0?.77:1.18))
+    h+=rise*Math.exp(-2*slope*slope)
+  }
+  return h+2.5*Math.sin(TAU*(5*u+layer)) + 1.3*Math.sin(TAU*(13*u+.31*layer))
+}))
+function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col){
+  const dx=period/256
+  for(const [layer,{haze}] of sierras.entries()){
+    const offset=panorama*(.84+.05*layer)
+    const start=Math.floor((left-offset)/dx),end=Math.ceil((right-offset)/dx)
+    const tone=col.ground+120*haze
+    const wash=ctx.createLinearGradient(0,horizon-138,0,horizon+48)
+    wash.addColorStop(0,hsl(tone,38-13*haze,35+49*haze))
+    wash.addColorStop(1,hsl(tone-6,42-16*haze,50+37*haze))
+    ctx.beginPath();ctx.moveTo(start*dx+offset,bottom)
+    for(let i=start;i<=end;i++){
+      const x=i*dx+offset
+      ctx.lineTo(x,horizon+bend(x)-contours[layer][(i%256+256)%256])
+    }
+    ctx.lineTo(end*dx+offset,bottom);ctx.closePath()
+    ctx.fillStyle=wash;ctx.fill()
+  }
+}
 export function render(ctx,phase,p){
   phase-=Math.floor(phase)
   const art=artwork(p), col=art.colors
@@ -200,28 +236,8 @@ export function render(ctx,phase,p){
   const panorama=-focal*yaw
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
   paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,bend)
-  const ridge=[[0,36],[.11,73],[.18,43],[.25,65],[.37,18],[.47,43],[.55,22],[.67,67],[.79,111],[.85,89],[.93,54],[1,63]]
   const groundBottom=Math.max(bottom,horizon+bend(right)+100)
-  const ledge=[]
-  for(let tile=Math.floor((left-panorama)/W);tile<=Math.ceil((right-panorama)/W);tile++){
-    for(const [u,h] of ridge.slice(0,-1)){
-      const x=(tile+u)*W+panorama
-      ledge.push([x,horizon+bend(x)-h,h])
-    }
-  }
-  ctx.beginPath();ctx.moveTo(ledge[0][0],groundBottom)
-  for(const [x,y] of ledge)ctx.lineTo(x,y)
-  ctx.lineTo(ledge.at(-1)[0],groundBottom);ctx.fillStyle=hsl(col.ground-12,46,68);ctx.fill();ctx.strokeStyle=hsl(col.ground+17,49,34);ctx.lineWidth=2;ctx.stroke()
-  for(let i=1;i<ledge.length-1;i++){
-    const [x,y]=ledge[i],[px,py]=ledge[i-1]
-    if(ledge[i][2]<ledge[i-1][2])continue
-    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y)
-    ctx.lineTo(x-13,y+16);ctx.lineTo(x-11,y+12);ctx.lineTo(x-24,y+39)
-    ctx.lineTo(x-19,y+33);ctx.lineTo(x-44,horizon+bend(x)+4);ctx.lineTo(px-40,horizon+bend(px)+4)
-    ctx.fillStyle=hsl(col.ground+17,49,34);ctx.fill()
-    ctx.strokeStyle=hsl(col.ground+17,49,34);ctx.lineWidth=1
-    for(let k=0;k<5;k++){ctx.beginPath();ctx.moveTo(x+4+k*3,y+12+k*4);ctx.lineTo(x+11+k*3,y+23+k*4);ctx.stroke()}
-  }
+  drawSierras(ctx,left,right,groundBottom,horizon,panorama,bend,col)
   const earth=ctx.createLinearGradient(0,horizon,0,horizon+H*(1-p.horizon/100))
   earth.addColorStop(0,hsl(col.ground-10,68,62));earth.addColorStop(.19,hsl(col.ground-6,62,72))
   earth.addColorStop(.50,hsl(col.ground,54,65));earth.addColorStop(.85,hsl(col.ground+7,48,56));earth.addColorStop(1,hsl(col.ground+14,48,48))
