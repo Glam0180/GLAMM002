@@ -7,6 +7,7 @@ export const defaults={style:1,world:0,
   tickerOffset:0,tickerSpeed:1,echoes:2,echoGap:4,echoFade:.34,sparkles:8,sparkleSize:1,
   beats:6,disco:.78,density:.78,size:1.3,wind:.45,noise:.75,
   ridgeHeight:1,ridgeCount:5,ridgeWidth:.96,ridgeHue:-85,ridgeLight:-32,
+  saturation:1,curve:0,brightness:1,
   clouds:.95,sunRise:.14,sunSize:1.16,sunX:0,meteors:5,meteorLength:1,hue:188}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -563,7 +564,44 @@ function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art,scale=1
 }
 const turf=(()=>{const r=rng(4040);return Array.from({length:5200},(_,i)=>({x:(r()-.5)*47,z:r()*DEPTH,v:i%6,s:.7+.7*r()}))
   .sort((a,b)=>a.z-b.z)})()
+// ═══ Ajustes de imagen: saturación, curva en S y brillo sobre el cuadro terminado ═══
+let curveNode=null, curveValue=null
+// La curva vive en un filtro SVG (tabla por canal) que el canvas aplica con url(#...).
+function curveFilter(k){
+  if(!curveNode){
+    const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg')
+    svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute'
+    svg.innerHTML='<filter id="pradera-curve" color-interpolation-filters="sRGB"><feComponentTransfer>'+
+      '<feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer></filter>'
+    document.body.append(svg);curveNode=svg
+  }
+  if(curveValue!==k){
+    // k > 0 oscurece sombras y abre luces; k < 0 aplana el contraste.
+    const table=Array.from({length:33},(_,i)=>{const x=i/32;return Math.min(1,Math.max(0,x-k*Math.sin(TAU*x)/TAU*1.6)).toFixed(4)}).join(' ')
+    curveNode.querySelectorAll('feFuncR,feFuncG,feFuncB').forEach(f=>f.setAttribute('tableValues',table))
+    curveValue=k
+  }
+  return 'url(#pradera-curve)'
+}
+const gradeLayer=surface(1,1)
+function grade(ctx,p){
+  const filters=[]
+  if(p.saturation!==1)filters.push('saturate('+p.saturation+')')
+  if(p.curve)filters.push(curveFilter(p.curve))
+  if(p.brightness!==1)filters.push('brightness('+p.brightness+')')
+  if(!filters.length)return
+  const c=ctx.canvas
+  if(gradeLayer.width!==c.width)gradeLayer.width=c.width
+  if(gradeLayer.height!==c.height)gradeLayer.height=c.height
+  const g=gradeLayer.getContext('2d');g.clearRect(0,0,c.width,c.height);g.drawImage(c,0,0)
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy'
+  ctx.filter=filters.join(' ');ctx.drawImage(gradeLayer,0,0);ctx.restore()
+}
 export function render(ctx,phase,p){
+  renderScene(ctx,phase,p)
+  grade(ctx,p)
+}
+function renderScene(ctx,phase,p){
   phase-=Math.floor(phase)
   const art=artwork(p), col=art.colors, poster=art.poster
   const beat=phase*p.beats*3
