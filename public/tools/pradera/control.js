@@ -1,7 +1,7 @@
 import { render, defaults, palette } from './scene.js'
-const rilley=new FontFace('Rilley','url(/fonts/rilley.otf)')
-await rilley.load()
-document.fonts.add(rilley)
+const fonts=[new FontFace('Rilley','url(/fonts/rilley.otf)'),new FontFace('Yellowtail','url(/fonts/yellowtail.woff2)')]
+await Promise.all(fonts.map(font=>font.load()))
+fonts.forEach(font=>document.fonts.add(font))
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -39,7 +39,8 @@ const groups = [
     ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerHeight','Alto de letra (×)',.5,3,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
     ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
-    ['echoFade','Opacidad de ecos',0,1,.01]]],
+    ['echoFade','Opacidad de ecos',0,1,.01],
+    ['sparkles','Destellos alrededor',0,32,1],['sparkleSize','Tamaño de destellos',.3,2.5,.05]]],
   ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
@@ -120,6 +121,19 @@ const styleButtons=[['CLÁSICO',0],['AFICHE',1]].map(([label,value])=>{
 function paintStyle(){for(const [button,value] of styleButtons)button.setAttribute('aria-pressed',String(settings.style===value))}
 paintStyle()
 $('sliders').before(styleHead,styleRow)
+// Tipografía del ticker: la de Rilley en mayúsculas o el rotulado script con halo y destellos.
+const fontRow=document.createElement('div')
+fontRow.className='y-btns'
+const fontButtons=[['RILLEY',0],['SCRIPT',1]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.tickerFont=value;paintFont()}
+  fontRow.append(button)
+  return [button,value]
+})
+function paintFont(){for(const [button,value] of fontButtons)button.setAttribute('aria-pressed',String(settings.tickerFont===value))}
+paintFont()
+document.getElementById('pradera-tickerSize').closest('label').before(fontRow)
 const resetCamera=document.createElement('button')
 resetCamera.className='cam-btn'
 resetCamera.textContent='RESTABLECER CÁMARA'

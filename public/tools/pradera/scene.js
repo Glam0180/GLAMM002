@@ -1,6 +1,6 @@
 export const defaults={style:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -195,7 +195,103 @@ function artwork(p){
   }
   return cached
 }
+// ═══ Ticker SCRIPT: rotulado rojo con borde vino y halo amarillo, ondulado y con destellos ═══
+const scriptText='Por Amarte'
+function scriptColors(hue){
+  const rot=hue-218, P=(h,s,l,a=1)=>'hsla('+(h+rot)+' '+s+'% '+l+'% / '+a+')'
+  return {red:P(4,80,50),wine:P(358,85,30),rim:P(50,100,60),glow:P(52,100,62,.95),core:P(56,100,90)}
+}
+let scriptCache={}
+function scriptSprite(p){
+  const key=[p.tickerSize,p.tickerWeight,p.hue].join()
+  if(scriptCache.key===key)return scriptCache
+  const size=p.tickerSize, c=scriptColors(p.hue), weight=size*p.tickerWeight/100
+  const probe=surface(1,1).getContext('2d');probe.font=size+'px Yellowtail'
+  const m=probe.measureText(scriptText), pad=Math.ceil(size*.42+weight)
+  const ascent=Math.ceil(m.actualBoundingBoxAscent), descent=Math.ceil(m.actualBoundingBoxDescent)
+  const sprite=surface(Math.ceil(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)+pad*2,ascent+descent+pad*2)
+  const g=sprite.getContext('2d'), x=pad+m.actualBoundingBoxLeft, y=pad+ascent
+  g.font=size+'px Yellowtail';g.lineJoin='round'
+  // Halo amarillo difuso en dos pasadas, luego el filo amarillo, el borde vino y la tinta roja.
+  g.shadowColor=c.glow;g.fillStyle=c.rim
+  g.shadowBlur=size*.3;g.fillText(scriptText,x,y);g.fillText(scriptText,x,y)
+  g.shadowBlur=size*.1;g.lineWidth=size*.05+weight;g.strokeStyle=c.rim;g.strokeText(scriptText,x,y)
+  g.shadowBlur=0
+  g.lineWidth=size*.07+weight;g.strokeStyle=c.rim;g.strokeText(scriptText,x,y)
+  g.lineWidth=size*.03+weight;g.strokeStyle=c.wine;g.strokeText(scriptText,x,y)
+  if(weight>0){g.lineWidth=weight;g.strokeStyle=c.red;g.strokeText(scriptText,x,y)}
+  g.fillStyle=c.red;g.fillText(scriptText,x,y)
+  const amp=Math.ceil(size*.07)
+  scriptCache={key,sprite,warped:surface(sprite.width,sprite.height+amp*2),amp,
+    originX:x,baseline:y+amp,width:m.width,ascent,colors:c}
+  return scriptCache
+}
+// Estrella de cuatro puntas largas y cuatro cortas, roja sobre un resplandor amarillo.
+let sparkCache={}
+function sparkSprite(hue){
+  if(sparkCache.hue===hue)return sparkCache.sprite
+  const c=scriptColors(hue),s=surface(128,128),g=s.getContext('2d')
+  const glow=g.createRadialGradient(64,64,0,64,64,62)
+  glow.addColorStop(0,c.core);glow.addColorStop(.28,c.glow);glow.addColorStop(1,'hsla(52 100% 62% / 0)')
+  g.fillStyle=glow;g.fillRect(0,0,128,128)
+  g.translate(64,64);g.beginPath()
+  const tip=k=>{const a=k*Math.PI/4-Math.PI/2,l=k%2 ? 21 : 54;return [Math.cos(a)*l,Math.sin(a)*l]}
+  g.moveTo(...tip(0))
+  for(let k=1;k<=8;k++){
+    const mid=(k-.5)*Math.PI/4-Math.PI/2
+    g.quadraticCurveTo(Math.cos(mid)*4,Math.sin(mid)*4,...tip(k%8))
+  }
+  g.closePath();g.fillStyle=c.red;g.fill();g.lineWidth=1.5;g.strokeStyle=c.wine;g.stroke()
+  sparkCache={hue,sprite:s};return s
+}
+const sparkSeeds=(()=>{const r=rng(777);return Array.from({length:32},()=>({
+  a:r()*TAU,ring:.95+r()*.3,scale:.55+r()*.7,cycles:2+Math.floor(r()*5),offset:r(),spin:(r()-.5)*.6}))})()
+function drawScriptTicker(ctx,phase,p,left,right,horizon){
+  const art=scriptSprite(p), size=p.tickerSize
+  // La línea base ondula en el sitio: el loop vuelve exacto porque la onda da ciclos enteros.
+  const wg=art.warped.getContext('2d'), sw=art.sprite.width, step=8
+  wg.clearRect(0,0,sw,art.warped.height)
+  const wave=x=>art.amp*Math.sin(TAU*(x/(size*2.6)-phase*2))
+  for(let i=0;i<sw;i+=step){
+    const n=Math.min(step,sw-i), dy=art.amp+wave(i)
+    wg.setTransform(1,(art.amp+wave(i+n)-dy)/n,0,1,i,dy)
+    wg.drawImage(art.sprite,i,0,n,art.sprite.height,0,0,n+.4,art.sprite.height)
+  }
+  wg.setTransform(1,0,0,1,0,0)
+  ctx.save()
+  ctx.scale(p.tickerWidth,1)
+  left/=p.tickerWidth;right/=p.tickerWidth
+  const spacing=art.width+size*.72+size*p.tickerWeight/100
+  const origin=70/p.tickerWidth+spacing*(p.tickerOffset/100+phase*p.tickerSpeed)
+  const first=origin+Math.floor((left-origin)/spacing)*spacing
+  ctx.translate(0,horizon-H*p.horizon/100*p.tickerY/100)
+  ctx.scale(1,p.tickerHeight)
+  const spark=sparkSprite(p.hue)
+  for(let x=first-spacing;x<right+spacing;x+=spacing){
+    for(let k=p.echoes;k>0;k--){
+      ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
+      ctx.drawImage(art.warped,x-art.originX-k*p.echoGap,-art.baseline+k*p.echoGap/p.tickerHeight)
+    }
+    ctx.globalAlpha=1
+    ctx.drawImage(art.warped,x-art.originX,-art.baseline)
+    // Destellos en un anillo alrededor de la frase; cada uno se prende y se apaga a su ritmo.
+    const cx=x+art.width/2, cy=-art.ascent*.42, rx=art.width/2+size*.22, ry=art.ascent*.95
+    for(let i=0;i<p.sparkles;i++){
+      const s=sparkSeeds[i], on=Math.max(0,Math.sin(TAU*(phase*s.cycles+s.offset)))**1.6
+      if(on<.02)continue
+      const r=size*.42*s.scale*p.sparkleSize*on
+      ctx.save()
+      ctx.translate(cx+Math.cos(s.a)*rx*s.ring,cy+Math.sin(s.a)*ry*s.ring)
+      ctx.scale(1/p.tickerWidth,1/p.tickerHeight);ctx.rotate(s.spin)
+      ctx.globalAlpha=Math.min(1,on*1.4)
+      ctx.drawImage(spark,-r,-r,r*2,r*2)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
 function drawTicker(ctx,phase,p,left,right,horizon){
+  if(p.tickerFont===1)return drawScriptTicker(ctx,phase,p,left,right,horizon)
   ctx.save()
   ctx.font=p.tickerSize+'px Rilley'
   ctx.textBaseline='alphabetic'
