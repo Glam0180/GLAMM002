@@ -1,6 +1,6 @@
 export const defaults={style:1,world:0,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,tickerArch:.55,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -25,25 +25,40 @@ const worlds=[
   {skyTop:[234,92,36],sky:[229,90,50],skyLow:[222,96,58],sun:[4,100,52],
     peri:[228,100,84],periDark:[232,52,56],yellow:[54,100,62],yellowDark:[42,92,44],pale:[230,100,95],paleDark:[232,52,56],
     stem:[228,100,84],center:[54,100,62],center2:[4,100,52],title:[54,100,62],
-    green:[102,76,40],lime:[78,92,52],leaf:[112,70,27],deep:[108,82,8],
-    script:{red:[4,80,50],wine:[358,85,30],rim:[50,100,60],glow:[52,100,62],core:[56,100,90]}},
+    green:[102,76,40],lime:[78,92,52],grassLight:[54,100,62],leaf:[112,70,27],deep:[108,82,8],
+    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,
+    script:{red:[4,80,50],wine:[358,85,30],rim:[50,100,60],glow:[52,100,62],core:[56,100,90],
+      spark:[4,80,50],sparkEdge:[358,85,30],sparkGlow:[52,100,62]},
+    block:{top:[54,100,64],mid:[40,100,56],bottom:[28,100,52],side:[0,0,6],line:[0,0,2]}},
   // 1 · girasoles: cielo rojo a naranja, suelo dorado, sol crema, flores amarillas, rosa y azul.
   {skyTop:[350,82,50],sky:[2,86,56],skyLow:[24,96,60],sun:[22,80,92],
     peri:[47,97,56],periDark:[32,92,38],yellow:[312,78,68],yellowDark:[305,58,42],pale:[214,86,70],paleDark:[226,62,44],
     stem:[142,62,32],center:[22,62,26],center2:[172,70,36],title:[48,98,58],
-    green:[36,96,52],lime:[46,98,58],leaf:[18,68,34],deep:[30,92,40],
-    script:{red:[312,76,62],wine:[300,62,26],rim:[50,100,62],glow:[48,100,60],core:[52,100,90]}},
-  // 2 · festival: cielo turquesa a durazno, pasto salvia, flores rosa, crema y azul, tallos petróleo.
-  {skyTop:[196,62,46],sky:[191,56,60],skyLow:[28,78,84],sun:[22,94,62],
-    peri:[346,82,73],periDark:[352,72,42],yellow:[40,66,91],yellowDark:[205,42,44],pale:[200,72,62],paleDark:[212,62,36],
-    stem:[176,46,26],center:[205,76,48],center2:[346,82,60],title:[356,80,55],
-    green:[82,36,56],lime:[68,46,68],leaf:[160,38,30],deep:[165,42,20],
-    script:{red:[356,80,52],wine:[350,72,28],rim:[40,100,66],glow:[34,100,64],core:[46,100,90]}}
+    green:[36,96,52],lime:[46,98,58],grassLight:[312,78,68],leaf:[18,68,34],deep:[30,92,40],
+    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,
+    script:{red:[312,76,62],wine:[300,62,26],rim:[50,100,62],glow:[48,100,60],core:[52,100,90],
+      spark:[312,76,62],sparkEdge:[300,62,26],sparkGlow:[48,100,60]},
+    block:{top:[48,98,60],mid:[36,98,56],bottom:[52,100,85],side:[305,60,32],line:[0,0,2]}},
+  // 2 · festival: turquesa que se vuelve crema en el horizonte, anillos durazno detrás del sol,
+  // pasto salvia, flores rosa salmón con centro de ojo, contornos azul petróleo y titular en bloque 3D.
+  {skyTop:[194,60,46],sky:[190,50,60],skyLow:[34,70,86],sun:[24,92,62],
+    sunRings:[[30,78,88],[18,88,72],[36,92,80],[10,80,62],[42,96,82],[20,92,64],[48,96,88]],
+    peri:[352,82,76],periDark:[352,64,46],yellow:[8,86,74],yellowDark:[356,62,42],pale:[38,60,93],paleDark:[205,50,42],
+    stem:[180,45,26],center:[205,72,52],center2:[205,72,52],title:[356,78,54],
+    green:[80,30,60],lime:[68,40,71],grassLight:[52,50,84],leaf:[150,28,42],deep:[92,24,50],
+    ink:[200,48,16],facet:[186,40,30],facetAlpha:.72,eye:true,font:2,
+    script:{red:[356,80,52],wine:[350,72,28],rim:[40,100,66],glow:[34,100,64],core:[46,100,90],
+      spark:[228,40,90],sparkEdge:[222,30,48],sparkGlow:[40,70,86]},
+    block:{top:[356,80,52],mid:[16,92,58],bottom:[40,85,84],side:[350,70,30],line:[200,48,16]}}
 ]
+export const worldFonts=worlds.map(w=>w.font)
 function posterColors(hue,world=0){
   const rot=hue-218, w=worlds[world]||worlds[0], P=([h,s,l])=>hsl(h+rot,s,l)
   const out={}
-  for(const [key,value] of Object.entries(w))if(key!=='script')out[key]=P(value)
+  for(const [key,value] of Object.entries(w)){
+    if(key==='script' || key==='block')continue
+    out[key]=Array.isArray(value) ? (Array.isArray(value[0]) ? value.map(P) : P(value)) : value
+  }
   return out
 }
 const ink='#050505'
@@ -60,7 +75,7 @@ function speckles(w,h,count,colors,base,seed,shape){
   return c
 }
 function posterTextures(col){
-  const mix=[[.36,col.green],[.64,col.lime],[.78,col.yellow],[.9,col.leaf],[1,ink]]
+  const mix=[[.36,col.green],[.64,col.lime],[.78,col.grassLight],[.9,col.leaf],[1,col.ink]]
   const grass=speckles(192,192,5200,mix,col.deep,61)
   const tufts=Array.from({length:6},(_,i)=>speckles(72,22,80,
     [[.42,col.lime],[.72,col.yellow],[.93,col.green],[1,col.peri]],null,140+i,true))
@@ -70,9 +85,9 @@ function posterTextures(col){
   return {grassTex:grass,tufts,grainTex:grain}
 }
 // Contorno negro de grosor constante alrededor de cualquier silueta.
-function outlined(c,w){
+function outlined(c,w,color=ink){
   const o=surface(c.width,c.height),g=o.getContext('2d'),black=surface(c.width,c.height),b=black.getContext('2d')
-  b.drawImage(c,0,0);b.globalCompositeOperation='source-in';b.fillStyle=ink;b.fillRect(0,0,c.width,c.height)
+  b.drawImage(c,0,0);b.globalCompositeOperation='source-in';b.fillStyle=color;b.fillRect(0,0,c.width,c.height)
   for(let k=0;k<16;k++)g.drawImage(black,Math.cos(k*TAU/16)*w,Math.sin(k*TAU/16)*w)
   g.drawImage(c,0,0);return o
 }
@@ -91,20 +106,31 @@ function posterFlower(index,group,col){
   const tone=[col.peri,col.yellow,col.pale][group], vein=[col.periDark,col.yellowDark,col.paleDark][group]
   const x=77+(r()-.5)*34,y=62+r()*14
   g.beginPath();g.moveTo(89,222);g.quadraticCurveTo(95+(r()-.5)*20,150,x,y)
-  g.lineWidth=5;g.strokeStyle=ink;g.stroke();g.lineWidth=2.6;g.strokeStyle=col.stem;g.stroke()
+  g.lineWidth=5;g.strokeStyle=col.ink;g.stroke();g.lineWidth=2.6;g.strokeStyle=col.stem;g.stroke()
   g.translate(x,y);g.rotate((r()-.5)*.9);g.scale(1,.8+r()*.2)
   if(index%3===0){
     for(let k=0;k<4;k++){g.save();g.rotate(Math.PI/4+k*Math.PI/2);heart(g,37,tone,vein);g.restore()}
+    if(col.eye)eye(g,9,col)
   }else if(index%3===1){
     for(let k=0;k<3;k++){g.save();g.rotate(k*TAU/3);heart(g,40,tone,vein);g.restore()}
+    if(col.eye)eye(g,9,col)
   }else{
     for(let k=0;k<12;k++){
       g.save();g.rotate(k*TAU/12);g.beginPath();g.ellipse(25,0,21,7.5,0,0,TAU)
       g.fillStyle=tone;g.fill();g.lineWidth=1.6;g.strokeStyle=vein;g.stroke();g.restore()
     }
-    ellipse(g,0,0,13,13,0,group===1?col.center2:col.center)
+    if(col.eye)eye(g,14,col)
+    else ellipse(g,0,0,13,13,0,group===1?col.center2:col.center)
   }
-  return outlined(c,3.2)
+  return outlined(c,3.2,col.ink)
+}
+// Centro de ojo: esclerótica crema, iris azul, pupila y un brillo.
+function eye(g,r,col){
+  ellipse(g,0,0,r,r,0,col.pale)
+  g.lineWidth=1.4;g.strokeStyle=col.ink;g.stroke()
+  ellipse(g,r*.12,r*.05,r*.62,r*.62,0,col.center)
+  ellipse(g,r*.15,r*.08,r*.3,r*.3,0,col.ink)
+  ellipse(g,-r*.12,-r*.22,r*.16,r*.16,0,'#fff')
 }
 function ellipse(c,x,y,rx,ry,rotation,fill){
   c.beginPath();c.ellipse(x,y,rx,ry,rotation,0,TAU);c.fillStyle=fill;c.fill()
@@ -168,9 +194,9 @@ function groundShadow(hue,noise){
   for(let i=0;i<650;i++){const a=r()*TAU,rad=r()*64;g.fillRect(Math.cos(a)*rad,Math.sin(a)*rad,1.8,2)}
   return c
 }
-function posterShadow(){
+function posterShadow(col){
   const c=surface(160,48),g=c.getContext('2d')
-  ellipse(g,82,25,72,17,0,'rgba(5,5,5,.88)');return c
+  g.globalAlpha=.85;ellipse(g,82,25,72,17,0,col.ink);return c
 }
 // Los CanvasPattern se crean por contexto para que la exportación y la vista compartan textura.
 function pattern(ctx,art,key){
@@ -204,7 +230,7 @@ function artwork(p){
     cached={colors,pc,poster,world:p.world,hue:p.hue,noise:p.noise,patterns:new WeakMap(),
       flowers:Array.from({length:36},(_,i)=>poster ? posterFlower(i%12,Math.floor(i/12),pc)
         : flower(i%12,Math.floor(i/12),colors.flowers)),
-      shadow:poster ? posterShadow() : groundShadow(colors.ground,p.noise)}
+      shadow:poster ? posterShadow(pc) : groundShadow(colors.ground,p.noise)}
     if(poster)Object.assign(cached,posterTextures(pc))
     cached.mist=p.mist
     cached.distant=cached.flowers.map(sprite=>{
@@ -220,7 +246,50 @@ function artwork(p){
 const scriptText='Por Amarte'
 function scriptColors(hue,world=0){
   const rot=hue-218, w=(worlds[world]||worlds[0]).script, P=([h,s,l],a=1)=>'hsla('+(h+rot)+' '+s+'% '+l+'% / '+a+')'
-  return {red:P(w.red),wine:P(w.wine),rim:P(w.rim),glow:P(w.glow,.95),core:P(w.core)}
+  return {red:P(w.red),wine:P(w.wine),rim:P(w.rim),glow:P(w.glow,.95),core:P(w.core),
+    spark:P(w.spark),sparkEdge:P(w.sparkEdge),sparkGlow:P(w.sparkGlow,.9)}
+}
+function blockColors(hue,world=0){
+  const rot=hue-218, w=(worlds[world]||worlds[0]).block, out={}
+  for(const [key,[h,s,l]] of Object.entries(w))out[key]=hsl(h+rot,s,l)
+  return out
+}
+// ═══ Ticker BLOQUE: mayúsculas condensadas en arco, con extrusión 3D y degradado ═══
+const blockText='POR AMARTE'
+let blockCache={}
+function blockSprite(p){
+  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world,p.tickerArch].join()
+  if(blockCache.key===key)return blockCache
+  const size=p.tickerSize, c=blockColors(p.hue,p.world), weight=size*p.tickerWeight/100
+  const probe=surface(1,1).getContext('2d');probe.font=size+'px Anton'
+  const total=probe.measureText(blockText).width, ascent=size*.86
+  const depth=Math.max(4,Math.round(size*.09)), line=Math.max(2,size*.022)+weight
+  // Cada letra se coloca por su avance acumulado (respeta el kerning) sobre un arco de radio fijo.
+  const radius=p.tickerArch>.01 ? total/(p.tickerArch*2.2) : Infinity
+  const halfAngle=total/2/radius, drop=isFinite(radius) ? radius*(1-Math.cos(halfAngle)) : 0
+  const pad=Math.ceil(size*.3+depth+line)
+  const sprite=surface(Math.ceil(total+pad*2+depth),Math.ceil(ascent+drop+pad*2+depth))
+  const g=sprite.getContext('2d'), cx=sprite.width/2-depth/2, baseY=pad+ascent
+  g.font=size+'px Anton';g.textAlign='center';g.lineJoin='round'
+  const face=g.createLinearGradient(0,-ascent,0,0)
+  face.addColorStop(0,c.top);face.addColorStop(.55,c.mid);face.addColorStop(1,c.bottom)
+  const glyphs=[...blockText].map((ch,i)=>{
+    const before=probe.measureText(blockText.slice(0,i)).width, w=probe.measureText(ch).width
+    const s=before+w/2-total/2
+    if(!isFinite(radius))return {ch,x:cx+s,y:baseY,a:0}
+    const a=s/radius
+    return {ch,x:cx+radius*Math.sin(a),y:baseY+radius*(1-Math.cos(a)),a}
+  })
+  const each=fn=>{for(const q of glyphs){g.save();g.translate(q.x,q.y);g.rotate(q.a);fn(q.ch);g.restore()}}
+  // Extrusión: capas desplazadas hacia abajo a la derecha, luego el contorno y la cara frontal.
+  for(let d=depth;d>0;d--)each(ch=>{
+    g.lineWidth=line;g.strokeStyle=c.line;g.strokeText(ch,d*.55,d)
+    g.fillStyle=c.side;g.fillText(ch,d*.55,d)
+  })
+  each(ch=>{g.lineWidth=line*2;g.strokeStyle=c.line;g.strokeText(ch,0,0)})
+  each(ch=>{g.fillStyle=face;g.fillText(ch,0,0)})
+  blockCache={key,sprite,warped:sprite,amp:0,originX:cx-total/2,baseline:baseY,width:total,ascent:ascent+drop*.6}
+  return blockCache
 }
 let scriptCache={}
 function scriptSprite(p){
@@ -253,7 +322,7 @@ function sparkSprite(hue,world){
   if(sparkCache.hue===hue && sparkCache.world===world)return sparkCache.sprite
   const c=scriptColors(hue,world),s=surface(128,128),g=s.getContext('2d')
   const glow=g.createRadialGradient(64,64,0,64,64,62)
-  glow.addColorStop(0,c.core);glow.addColorStop(.28,c.glow);glow.addColorStop(1,'hsla(52 100% 62% / 0)')
+  glow.addColorStop(0,c.core);glow.addColorStop(.28,c.sparkGlow);glow.addColorStop(1,'hsla(52 100% 62% / 0)')
   g.fillStyle=glow;g.fillRect(0,0,128,128)
   g.translate(64,64);g.beginPath()
   const tip=k=>{const a=k*Math.PI/4-Math.PI/2,l=k%2 ? 21 : 54;return [Math.cos(a)*l,Math.sin(a)*l]}
@@ -262,18 +331,18 @@ function sparkSprite(hue,world){
     const mid=(k-.5)*Math.PI/4-Math.PI/2
     g.quadraticCurveTo(Math.cos(mid)*4,Math.sin(mid)*4,...tip(k%8))
   }
-  g.closePath();g.fillStyle=c.red;g.fill();g.lineWidth=1.5;g.strokeStyle=c.wine;g.stroke()
+  g.closePath();g.fillStyle=c.spark;g.fill();g.lineWidth=1.5;g.strokeStyle=c.sparkEdge;g.stroke()
   sparkCache={hue,world,sprite:s};return s
 }
 const sparkSeeds=(()=>{const r=rng(777);return Array.from({length:32},()=>({
   a:r()*TAU,ring:.95+r()*.3,scale:.55+r()*.7,cycles:2+Math.floor(r()*5),offset:r(),spin:(r()-.5)*.6}))})()
 function drawScriptTicker(ctx,phase,p,left,right,horizon){
-  const art=scriptSprite(p), size=p.tickerSize
+  const art=p.tickerFont===2 ? blockSprite(p) : scriptSprite(p), size=p.tickerSize
   // La línea base ondula en el sitio: el loop vuelve exacto porque la onda da ciclos enteros.
   const wg=art.warped.getContext('2d'), sw=art.sprite.width, step=8
-  wg.clearRect(0,0,sw,art.warped.height)
+  if(art.amp)wg.clearRect(0,0,sw,art.warped.height)
   const wave=x=>art.amp*Math.sin(TAU*(x/(size*2.6)-phase*2))
-  for(let i=0;i<sw;i+=step){
+  for(let i=0;art.amp && i<sw;i+=step){
     const n=Math.min(step,sw-i), dy=art.amp+wave(i)
     wg.setTransform(1,(art.amp+wave(i+n)-dy)/n,0,1,i,dy)
     wg.drawImage(art.sprite,i,0,n,art.sprite.height,0,0,n+.4,art.sprite.height)
@@ -312,7 +381,7 @@ function drawScriptTicker(ctx,phase,p,left,right,horizon){
   ctx.restore()
 }
 function drawTicker(ctx,phase,p,left,right,horizon){
-  if(p.tickerFont===1)return drawScriptTicker(ctx,phase,p,left,right,horizon)
+  if(p.tickerFont>=1)return drawScriptTicker(ctx,phase,p,left,right,horizon)
   ctx.save()
   ctx.font=p.tickerSize+'px Rilley'
   ctx.textBaseline='alphabetic'
@@ -328,7 +397,7 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   ctx.scale(1,p.tickerHeight)
   const top=-metrics.actualBoundingBoxAscent
   const poster=p.style===1, pc=poster && posterColors(p.hue,p.world)
-  const warm=hsl(p.hue+128,65,44), shadow=poster ? '#050505' : hsl(p.hue+110,63,22)
+  const warm=hsl(p.hue+128,65,44), shadow=poster ? pc.ink : hsl(p.hue+110,63,22)
   let ink=pc ? pc.title : ctx.createLinearGradient(0,top,0,0)
   if(!pc){ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+122,62,33));ink.addColorStop(1,shadow)}
   // En el afiche el titular va en amarillo con contorno negro grueso, como la caja del cartel.
@@ -354,8 +423,17 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
     sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
     const sunR=H*.1,sunX=W*.52+panorama*.8,sunY=horizon-H*p.horizon/100*.16
+    if(pc.sunRings){
+      // Halo de anillos concéntricos alternando durazno, naranja y crema, como un arcoíris.
+      const rings=pc.sunRings
+      rings.forEach((tone,i)=>{
+        ctx.beginPath();ctx.arc(sunX,sunY+sunR*.4,sunR*(3.1-i*.36),0,TAU)
+        ctx.fillStyle=tone;ctx.globalAlpha=.55+.45*i/rings.length;ctx.fill()
+      })
+      ctx.globalAlpha=1
+    }
     ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,TAU);ctx.fillStyle=pc.sun;ctx.fill()
-    ctx.lineWidth=6;ctx.strokeStyle=ink;ctx.stroke()
+    ctx.lineWidth=6;ctx.strokeStyle=pc.ink;ctx.stroke()
     ctx.globalAlpha=p.clouds*.45
   }else{
     sky.addColorStop(0,hsl(col.sky+19,63,36));sky.addColorStop(.43,hsl(col.sky,65,55))
@@ -429,7 +507,7 @@ function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
     if(art.poster){
       ctx.fillStyle=pattern(ctx,art,'grassTex');ctx.fill(ridge)
       ctx.globalAlpha=.18*haze;ctx.fillStyle=art.pc.skyLow;ctx.fill(ridge)
-      ctx.globalAlpha=.86;ctx.fillStyle=ink;ctx.fill(facePath)
+      ctx.globalAlpha=art.pc.facetAlpha;ctx.fillStyle=art.pc.facet;ctx.fill(facePath)
     }else{
       const tone=col.ground+120*haze
       const wash=ctx.createLinearGradient(0,horizon-150,0,horizon+48)
@@ -439,7 +517,7 @@ function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
       ctx.globalAlpha=.22;ctx.fillStyle=hsl(tone+10,45,22);ctx.fill(facePath)
     }
     ctx.restore()
-    if(art.poster){ctx.lineWidth=2.5;ctx.lineJoin='miter';ctx.strokeStyle=ink;ctx.stroke(ridge)}
+    if(art.poster){ctx.lineWidth=2.5;ctx.lineJoin='miter';ctx.strokeStyle=art.pc.ink;ctx.stroke(ridge)}
   }
 }
 const turf=(()=>{const r=rng(4040);return Array.from({length:5200},(_,i)=>({x:(r()-.5)*47,z:r()*DEPTH,v:i%6,s:.7+.7*r()}))
@@ -490,7 +568,7 @@ export function render(ctx,phase,p){
   ctx.lineTo(right,groundBottom);ctx.fillStyle=earth;ctx.fill()
   ctx.beginPath()
   for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
-  ctx.strokeStyle=poster ? ink : hsl(col.ground+17,49,34);ctx.lineWidth=poster ? 2.5 : 1.4;ctx.stroke()
+  ctx.strokeStyle=poster ? art.pc.ink : hsl(col.ground+17,49,34);ctx.lineWidth=poster ? 2.5 : 1.4;ctx.stroke()
   if(poster){
     // Matas de pasto granulado que avanzan con la cámara: dan profundidad a la textura plana.
     let start=turf.findIndex(t=>t.z>=travel)

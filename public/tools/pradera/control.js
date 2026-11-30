@@ -1,5 +1,5 @@
-import { render, defaults, palette } from './scene.js'
-const fonts=[new FontFace('Rilley','url(/fonts/rilley.otf)'),new FontFace('Yellowtail','url(/fonts/yellowtail.woff2)')]
+import { render, defaults, palette, worldFonts } from './scene.js'
+const fonts=[new FontFace('Rilley','url(/fonts/rilley.otf)'),new FontFace('Yellowtail','url(/fonts/yellowtail.woff2)'),new FontFace('Anton','url(/fonts/anton.woff2)')]
 await Promise.all(fonts.map(font=>font.load()))
 fonts.forEach(font=>document.fonts.add(font))
 const $ = id => document.getElementById(id);
@@ -35,7 +35,7 @@ const groups = [
     ['camX','Posición lateral',-5,5,.05],['sway','Balanceo por loop',0,4,.05],
     ['spins','Vueltas por loop',-2,2,1]]],
   ['Ticker · POR AMARTE', [
-    ['tickerSize','Tamaño de letra',64,300,1],['tickerY','Altura en el cielo (%)',12,100,1],
+    ['tickerSize','Tamaño de letra',64,300,1],['tickerArch','Arco · solo BLOQUE',0,1,.01],['tickerY','Altura en el cielo (%)',12,100,1],
     ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerHeight','Alto de letra (×)',.5,3,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
     ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
@@ -123,8 +123,8 @@ paintStyle()
 $('sliders').before(styleHead,styleRow)
 // Tipografía del ticker: la de Rilley en mayúsculas o el rotulado script con halo y destellos.
 const fontRow=document.createElement('div')
-fontRow.className='y-btns'
-const fontButtons=[['RILLEY',0],['SCRIPT',1]].map(([label,value])=>{
+fontRow.className='y-btns tres'
+const fontButtons=[['RILLEY',0],['SCRIPT',1],['BLOQUE',2]].map(([label,value])=>{
   const button=document.createElement('button')
   button.className='cam-btn';button.textContent=label
   button.onclick=()=>{settings.tickerFont=value;paintFont()}
@@ -136,11 +136,11 @@ paintFont()
 document.getElementById('pradera-tickerSize').closest('label').before(fontRow)
 // Mundos de color: solo cambian la paleta, las formas quedan iguales.
 const worldRow=document.createElement('div')
-worldRow.className='y-btns tres'
+worldRow.className='y-btns tres mundo'
 const worldButtons=[['BASE',0],['1',1],['2',2]].map(([label,value])=>{
   const button=document.createElement('button')
   button.className='cam-btn';button.textContent=label
-  button.onclick=()=>{settings.world=value;paintWorld()}
+  button.onclick=()=>{settings.world=value;settings.tickerFont=worldFonts[value];paintWorld();paintFont()}
   worldRow.append(button)
   return [button,value]
 })
