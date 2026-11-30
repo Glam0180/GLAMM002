@@ -51,7 +51,8 @@ const groups = [
   ['Montañas', [['ridgeHeight','Altura (×)',0,2.5,.05],['ridgeCount','Cantidad de picos',2,16,1],
     ['ridgeWidth','Ancho de cada pico',.2,1,.01],['ridgeHue','Tono (°)',-180,180,1],['ridgeLight','Luz',-40,20,1]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],
-    ['sunRise','Altura del sol',-1,2,.01],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
+    ['sunX','Posición X del sol (%)',-60,60,.5],['sunRise','Posición Y del sol',-1,2,.01],
+    ['meteors','Estrellas fugaces',0,16,1],['meteorLength','Largo de las estelas (×)',.3,2.5,.05],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
 ]
 const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)
 const fovFromFocal=mm=>2*Math.atan(18/mm)*180/Math.PI

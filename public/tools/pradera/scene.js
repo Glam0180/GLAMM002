@@ -1,7 +1,13 @@
-export const defaults={style:1,world:0,ridgeHeight:1,ridgeCount:6,ridgeWidth:.68,ridgeHue:0,ridgeLight:0,sunRise:.45,sunSize:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
-  clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,tickerArch:.55,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
-  echoes:2,echoGap:4,echoFade:.34}
+// Valores de inicio tomados del preset del usuario (AFICHE · BASE · AUTOGRAPHY).
+export const defaults={style:1,world:0,
+  focalMM:37.2,fov:51.6,perspective:.93,squeeze:.95,lens:1,mist:1,
+  duration:16,laps:2,horizon:44,camera:2.1,
+  yaw:-8.5,pitch:3,roll:12.5,camX:-1.75,sway:.2,spins:0,
+  tickerFont:3,tickerSize:200,tickerArch:.89,tickerY:50,tickerWidth:.85,tickerHeight:1,tickerWeight:2,
+  tickerOffset:0,tickerSpeed:1,echoes:2,echoGap:4,echoFade:.34,sparkles:8,sparkleSize:1,
+  beats:6,disco:.78,density:.78,size:1.3,wind:.45,noise:.75,
+  ridgeHeight:1,ridgeCount:5,ridgeWidth:.96,ridgeHue:-85,ridgeLight:-32,
+  clouds:.95,sunRise:.14,sunSize:1.16,sunX:0,meteors:5,meteorLength:1,hue:188}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -204,14 +210,16 @@ function pattern(ctx,art,key){
   if(!byCtx)art.patterns.set(ctx,byCtx={})
   return byCtx[key]||(byCtx[key]=ctx.createPattern(art[key],'repeat'))
 }
-function clouds(){
-  const c=surface(960,340),g=c.getContext('2d'),r=rng(99)
-  g.font='bold 13px monospace'
-  const puffs=[[.16,.53,.17,.10],[.27,.44,.085,.13],[.68,.19,.15,.09],[.82,.22,.13,.07],[.91,.8,.19,.09]]
-  for(let y=8;y<c.height;y+=13)for(let x=0;x<c.width;x+=10){
+// Nubes ASCII en tres tamaños de carácter. Cada capa es una tira que se repite cada 960 px
+// y avanza un número entero de tiras por loop, así el video empata sin salto.
+function cloudLayer(seed,font,cellW,cellH,height,count,size){
+  const c=surface(960,height),g=c.getContext('2d'),r=rng(seed)
+  g.font='bold '+font+'px monospace'
+  const puffs=Array.from({length:count},()=>[r(),.25+r()*.5,size*(.6+r()*.8),size*(.35+r()*.4)*960/height])
+  for(let y=cellH;y<height;y+=cellH)for(let x=0;x<960;x+=cellW){
     let d=0
     for(const [cx,cy,rx,ry] of puffs){
-      const dx=Math.abs(x/c.width-cx),dy=y/c.height-cy
+      const dx=Math.abs(x/960-cx),dy=y/height-cy
       d+=Math.exp(-2*(Math.min(dx,1-dx)**2/rx**2+dy**2/ry**2))
     }
     const v=Math.min(.99,d*(.75+r()*.35))
@@ -221,7 +229,56 @@ function clouds(){
   }
   return c
 }
-const skyPrint=clouds()
+// [tira, altura en el cielo (0 arriba, 1 horizonte), alto relativo, vueltas por loop, parallax]
+const cloudBands=[
+  [cloudLayer(91,8,6,8,150,9,.05),.08,.16,1,.55],
+  [cloudLayer(92,13,10,13,240,6,.09),.3,.28,1,.7],
+  [cloudLayer(93,20,15,20,300,4,.13),.56,.36,2,.85],
+  [cloudLayer(94,10,8,10,180,7,.06),.78,.18,3,.95]
+]
+function paintClouds(ctx,phase,p,left,right,horizon,panorama,alpha){
+  const skyTop=horizon-H*p.horizon/100, skyH=H*p.horizon/100
+  for(const [tex,at,tall,laps,parallax] of cloudBands){
+    const h=skyH*tall, y=skyTop+skyH*at-h/2
+    ctx.globalAlpha=alpha
+    for(let x=left+((phase*laps*960+panorama*parallax-left)%960+960)%960-960;x<right;x+=960)
+      ctx.drawImage(tex,x,y,960,h)
+  }
+  ctx.globalAlpha=1
+}
+// Estrellas fugaces: trazo vectorial negro y fino que cruza el cielo en arco con un destello en la punta.
+const meteorSeeds=(()=>{const r=rng(321);return Array.from({length:16},()=>({
+  x:.1+r()*.9,y:.05+r()*.45,dir:r()<.5?-1:1,slope:.28+r()*.3,arc:.12+r()*.18,
+  cycles:2+Math.floor(r()*3),offset:r(),life:.09+r()*.06,len:.22+r()*.16}))})()
+function paintMeteors(ctx,phase,p,horizon,panorama,inkColor){
+  const skyTop=horizon-H*p.horizon/100, skyH=H*p.horizon/100
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=inkColor;ctx.globalAlpha=1
+  for(let i=0;i<p.meteors;i++){
+    const m=meteorSeeds[i], t=(phase*m.cycles+m.offset)%1
+    if(t>m.life)continue
+    const u=t/m.life, span=W*m.len*p.meteorLength
+    // Recorrido en arco: avanza en x, cae con pendiente y se curva como el horizonte.
+    const at=k=>{const dx=m.dir*span*k;return [W*m.x+panorama*.5+dx,skyTop+skyH*m.y+Math.abs(dx)*m.slope+m.arc*span*k*k*.6]}
+    const head=u*1.25, tail=Math.max(0,head-.55)
+    const end=Math.min(1,head)
+    if(end<=tail)continue
+    // La estela se afina hacia atrás: tramos cortos con grosor creciente hasta la punta.
+    const steps=14
+    for(let k=0;k<steps;k++){
+      const a=tail+(end-tail)*k/steps,b=tail+(end-tail)*(k+1)/steps
+      ctx.lineWidth=.4+2.2*(k+1)/steps
+      ctx.beginPath();ctx.moveTo(...at(a));ctx.lineTo(...at(b));ctx.stroke()
+    }
+    if(head<=1){
+      const [hx,hy]=at(end), r=9+7*Math.sin(Math.PI*u)
+      ctx.lineWidth=1.6;ctx.beginPath()
+      ctx.moveTo(hx-r,hy);ctx.lineTo(hx+r,hy);ctx.moveTo(hx,hy-r);ctx.lineTo(hx,hy+r)
+      ctx.moveTo(hx-r*.4,hy-r*.4);ctx.lineTo(hx+r*.4,hy+r*.4);ctx.moveTo(hx+r*.4,hy-r*.4);ctx.lineTo(hx-r*.4,hy+r*.4)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
 let cached={}
 function artwork(p){
   const poster=p.style===1
@@ -424,7 +481,7 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
     sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
     // El sol se apoya en la base de la cordillera; su altura se mide en radios sobre esa línea.
-    const sunR=H*.1*p.sunSize,sunX=W*.52+panorama*.8,sunY=horizon+seamNow-sunR*p.sunRise
+    const sunR=H*.1*p.sunSize,sunX=W*.52+panorama*.8+W*p.sunX/100,sunY=horizon+seamNow-sunR*p.sunRise
     if(pc.sunRings){
       // Halo de anillos concéntricos alternando durazno, naranja y crema, como un arcoíris.
       const rings=pc.sunRings
@@ -434,18 +491,21 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
       })
       ctx.globalAlpha=1
     }
-    ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,TAU);ctx.fillStyle=pc.sun;ctx.fill()
+    // Degradado del sol: más claro y cálido arriba, el pigmento pleno abajo.
+    const [sh,ss,sl]=(worlds[p.world]||worlds[0]).sun, rot=p.hue-218
+    const sunFill=ctx.createLinearGradient(0,sunY-sunR,0,sunY+sunR)
+    sunFill.addColorStop(0,hsl(sh+rot+42,ss,Math.min(92,sl+26)))
+    sunFill.addColorStop(.5,hsl(sh+rot+14,ss,Math.min(90,sl+10)))
+    sunFill.addColorStop(1,hsl(sh+rot,ss,sl))
+    ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,TAU);ctx.fillStyle=sunFill;ctx.fill()
     ctx.lineWidth=6;ctx.strokeStyle=pc.ink;ctx.stroke()
-    ctx.globalAlpha=p.clouds*.45
   }else{
     sky.addColorStop(0,hsl(col.sky+19,63,36));sky.addColorStop(.43,hsl(col.sky,65,55))
     sky.addColorStop(.72,hsl(col.sky-5,56,68));sky.addColorStop(.89,hsl(col.sky-16,52,80));sky.addColorStop(1,hsl(col.sky-23,61,90))
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
-    ctx.globalAlpha=p.clouds
   }
-  for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
-    ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
-  ctx.globalAlpha=1
+  paintClouds(ctx,phase,p,left,right,horizon,panorama,p.style===1 ? p.clouds*.8 : p.clouds)
+  paintMeteors(ctx,phase,p,horizon,panorama,p.style===1 ? posterColors(p.hue,p.world).ink : '#0a0a0a')
   drawTicker(ctx,phase,p,left,right,horizon)
 }
 const skyLayer=surface(1,1)
