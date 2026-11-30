@@ -246,7 +246,7 @@ function paintClouds(ctx,phase,p,left,right,horizon,panorama,alpha){
   }
   ctx.globalAlpha=1
 }
-// Estrellas fugaces: trazo vectorial negro y fino que cruza el cielo en arco con un destello en la punta.
+// Estrellas fugaces: trazo vectorial negro y fino, paralelo al ticker, con un destello en la punta.
 const meteorSeeds=(()=>{const r=rng(321);return Array.from({length:16},()=>({
   x:.1+r()*.9,y:.05+r()*.45,dir:r()<.5?-1:1,slope:.28+r()*.3,arc:.12+r()*.18,
   cycles:2+Math.floor(r()*3),offset:r(),life:.09+r()*.06,len:.22+r()*.16}))})()
@@ -257,8 +257,9 @@ function paintMeteors(ctx,phase,p,horizon,panorama,inkColor){
     const m=meteorSeeds[i], t=(phase*m.cycles+m.offset)%1
     if(t>m.life)continue
     const u=t/m.life, span=W*m.len*p.meteorLength
-    // Recorrido en arco: avanza en x, cae con pendiente y se curva como el horizonte.
-    const at=k=>{const dx=m.dir*span*k;return [W*m.x+panorama*.5+dx,skyTop+skyH*m.y+Math.abs(dx)*m.slope+m.arc*span*k*k*.6]}
+    // Viajan paralelas al ticker y en su mismo sentido; la rotación y la curva del lente las doblan igual.
+    const dir=Math.sign(p.tickerSpeed)||1
+    const at=k=>[W*m.x+panorama*.5+dir*span*(k-.5),skyTop+skyH*m.y]
     const head=u*1.25, tail=Math.max(0,head-.55)
     const end=Math.min(1,head)
     if(end<=tail)continue
