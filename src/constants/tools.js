@@ -3,7 +3,7 @@ export const TOOLS = [
     id: 'pradera',
     slug: 'pradera',
     name: 'Pradera',
-    description: 'Un viaje infinito entre margaritas en 2D. Margaritas dibujadas a tinta, montañas malva y un cielo ASCII bajo una lente ojo de pez.',
+    description: 'Un viaje infinito entre margaritas en 2D. Tres familias de flores alternan sus colores bajo un ticker de POR AMARTE en Rilley.',
     category: 'interaction',
     status: 'live',
     tech: ['Canvas API', 'WebCodecs'],

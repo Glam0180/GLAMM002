@@ -1,4 +1,7 @@
 import { render, defaults, palette } from './scene.js'
+const rilley=new FontFace('Rilley','url(/fonts/rilley.otf)')
+await rilley.load()
+document.fonts.add(rilley)
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -31,7 +34,12 @@ const groups = [
     ['roll','Rotación del horizonte (°)',-180,180,.5],
     ['camX','Posición lateral',-5,5,.05],['sway','Balanceo por loop',0,4,.05],
     ['spins','Vueltas por loop',-2,2,1]]],
-  ['Campo', [['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
+  ['Ticker · POR AMARTE', [
+    ['tickerSize','Tamaño de letra',64,300,1],['tickerY','Altura en el cielo (%)',12,100,1],
+    ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',-4,4,1],
+    ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
+    ['echoFade','Opacidad de ecos',0,1,.01]]],
+  ['Campo', [['beats','Ciclos de color por loop',0,6,1],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
 ]
@@ -51,8 +59,29 @@ for (const [section,controls] of groups) {
     const input=row.querySelector('input'), output=row.querySelector('output')
     row.querySelector('.y-lab span').textContent=label
     Object.assign(input,{id:'pradera-'+key,min,max,step,value:settings[key]})
+    let dial
+    if(section.startsWith('Ticker')){
+      dial=document.createElement('span')
+      dial.className='ticker-dial';dial.setAttribute('aria-hidden','true')
+      row.querySelector('.y-lab').prepend(dial)
+      let drag=null
+      dial.onpointerdown=e=>{
+        if(input.disabled || e.button!==0)return
+        e.preventDefault();input.focus()
+        drag={y:e.clientY,x:e.clientX,value:Number(input.value)}
+        dial.setPointerCapture(e.pointerId)
+      }
+      dial.onpointermove=e=>{
+        if(!drag || input.disabled)return
+        const delta=drag.y-e.clientY+e.clientX-drag.x
+        input.value=min+Math.round((drag.value-min+delta*(max-min)/160)/step)*step
+        input.dispatchEvent(new Event('input'))
+      }
+      dial.onlostpointercapture=()=>{drag=null}
+    }
     function paint() {
       input.value=settings[key]
+      if(dial) dial.style.transform='rotate('+(-135+270*(settings[key]-min)/(max-min))+'deg)'
       output.value=input.value+(key==='focalMM' ? ' mm' : '')
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
       if(key==='hue') {

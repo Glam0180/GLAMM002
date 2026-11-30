@@ -1,4 +1,7 @@
-export const defaults={duration:10,laps:1,horizon:39,camera:1.6,density:.85,size:1.1,wind:.5,noise:.36,clouds:.45,hue:184,lens:.72,mist:.65, yaw:0,pitch:0,roll:0,fov:2*Math.atan(540/830)*180/Math.PI,camX:0,sway:0,spins:0,squeeze:1,perspective:1}
+export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
+  clouds:.6,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
+  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -27,49 +30,46 @@ const pigments={
   red:[11.47,91.89,56.47]
 }
 export function palette(hue){
-  return Object.fromEntries(Object.entries(pigments).map(([name,[h,s,l]])=>[name,hsl(h+hue-defaults.hue,s,l)]))
+  return Object.fromEntries(Object.entries(pigments).map(([name,[h,s,l]])=>[name,hsl(h+hue-184,s,l)]))
 }
 function ellipse(c,x,y,rx,ry,rotation,fill){
   c.beginPath();c.ellipse(x,y,rx,ry,rotation,0,TAU);c.fillStyle=fill;c.fill()
 }
-// Las motas se imprimen en el sprite: viajan con su sombra y no parpadean.
-function daisy(index,hue,noise){
-  const c=surface(184,236), g=c.getContext('2d'), r=rng(700+index)
-  const col=palette(hue), x=78+(r()-.5)*39, y=53+r()*18
-  const tilt=(r()-.5)*1.25, squash=.42+.49*r()
-  g.lineCap='round';g.lineJoin='round'
-  g.beginPath();g.moveTo(89,223);g.bezierCurveTo(100,164,x-12,118,x,y)
-  g.strokeStyle=col.ink;g.lineWidth=4;g.stroke()
-  g.strokeStyle=col.mint;g.lineWidth=1.6;g.stroke()
-  for(let j=0;j<3;j++){
-    g.save();g.translate(89+(x-89)*j/4,203-j*34);g.scale(j%2?-1:1,1)
-    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(7,-23,25,-29,35,-47)
-    g.quadraticCurveTo(32,-15,0,0);g.fillStyle=col.mint;g.fill()
-    g.lineWidth=1.1;g.strokeStyle=col.ink;g.stroke()
-    g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(14,-20,31,-40)
-    g.quadraticCurveTo(21,-13,0,0);g.fillStyle=col.plum;g.fill();g.restore()
+// Cada familia conserva su silueta cuando el pulso cambia el pigmento.
+function flower(index,group,hue){
+  const c=surface(184,236),g=c.getContext('2d'),r=rng(700+index)
+  const pigments=[7,323,49].map(h=>hsl(h+hue-359,95,58))
+  const tone=pigments[group], accent=pigments[(group+2)%3]
+  const leaf=hsl(106+hue-359,86,30),x=77+(r()-.5)*34,y=59+r()*14
+  g.beginPath();g.moveTo(89,223);g.quadraticCurveTo(91,153,x,y)
+  g.lineWidth=2.5;g.strokeStyle=leaf;g.stroke()
+  for(let k=0;k<3;k++){
+    g.save();g.translate(89+(x-89)*k/4,201-k*32);g.scale(k%2?-1:1,1)
+    ellipse(g,20,-14,29,6.5,-.56,leaf);g.restore()
   }
-  g.translate(x,y);g.rotate(tilt);g.scale(1,squash)
-  const count=11+index%4
-  for(let i=0;i<count;i++){
-    g.save();g.rotate(TAU*i/count+(r()-.5)*.12)
-    const len=43+12*r(),w=8+3*r()
-    g.beginPath();g.moveTo(4,-2);g.bezierCurveTo(14,-w,len*.8,-w*1.5,len,-w*.45)
-    g.quadraticCurveTo(len+4,0,len-2,w*.4);g.quadraticCurveTo(len-5,w, len*.74,w*.94)
-    g.quadraticCurveTo(len*.44,w*1.15,4,2);g.closePath()
-    const wash=g.createLinearGradient(8,0,len,5)
-    wash.addColorStop(0,col.rose);wash.addColorStop(.47,col.peach);wash.addColorStop(1,col.paper)
-    g.fillStyle=wash;g.fill();g.lineWidth=1.3;g.strokeStyle=col.ink;g.stroke()
-    g.beginPath();g.moveTo(5,1);g.quadraticCurveTo(22,w*.46,len*.8,w*.38)
-    g.quadraticCurveTo(len*.44,w*.98,5,2);g.fillStyle=i%4===0?col.plum:col.rose;g.fill()
-    g.strokeStyle=col.plum;g.lineWidth=.6
-    for(let j=0;j<3;j++){g.beginPath();g.moveTo(12+j*3,1+j*.6);g.lineTo(17+j*3,1+j*1.2);g.stroke()}
-    g.restore()
+  g.translate(x,y);g.rotate((r()-.5)*.8);g.scale(1,.78+r()*.22)
+  if(index%3===0){
+    for(let k=0;k<15;k++){
+      g.save();g.rotate(k*TAU/15);ellipse(g,27,0,26,6.4,0,tone);g.restore()
+    }
+    ellipse(g,0,0,16,16,0,accent);ellipse(g,0,0,8,8,0,pigments[(group+1)%3])
+  }else if(index%3===1){
+    for(let k=0;k<7;k++){
+      const a=k*TAU/7
+      ellipse(g,23*Math.cos(a),20*Math.sin(a),18,19,0,accent)
+    }
+    for(let k=0;k<7;k++){
+      const a=k*TAU/7
+      ellipse(g,23*Math.cos(a),9+17*Math.sin(a),18,16,0,tone)
+    }
+    ellipse(g,0,10,27,21,0,tone)
+  }else{
+    for(let k=0;k<21;k++){
+      const a=k*TAU/21
+      ellipse(g,29*Math.cos(a),29*Math.sin(a),6,6,0,tone)
+    }
+    ellipse(g,0,0,30,30,0,tone)
   }
-  ellipse(g,0,0,12,12,0,col.ink);ellipse(g,-.5,-1,10.8,10.3,0,col.orange)
-  ellipse(g,-2,-3,7.8,6.8,0,col.gold)
-  for(let i=0;i<20;i++){const a=i*2.4,rad=Math.sqrt(i)*1.85
-    ellipse(g,Math.cos(a)*rad,Math.sin(a)*rad,.95,.65,0,i%3?col.red:col.paper)}
   return c
 }
 function groundShadow(hue,noise){
@@ -105,7 +105,7 @@ const skyPrint=clouds()
 let cached={}
 function artwork(p){
   if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist){
-    cached={hue:p.hue,noise:p.noise,flowers:Array.from({length:12},(_,i)=>daisy(i,p.hue,p.noise)),shadow:groundShadow(p.hue,p.noise)}
+    cached={hue:p.hue,noise:p.noise,flowers:Array.from({length:36},(_,i)=>flower(i%12,Math.floor(i/12),p.hue)),shadow:groundShadow(p.hue,p.noise)}
     cached.colors=palette(p.hue)
     cached.mist=p.mist
     cached.distant=cached.flowers.map(sprite=>{
@@ -115,9 +115,33 @@ function artwork(p){
   }
   return cached
 }
+function drawTicker(ctx,phase,p,left,right,horizon){
+  ctx.save()
+  ctx.font=p.tickerSize+'px Rilley'
+  ctx.textBaseline='alphabetic'
+  const text='POR AMARTE',metrics=ctx.measureText(text)
+  const spacing=metrics.width+p.tickerSize*.72
+  const origin=70+spacing*(p.tickerOffset/100-phase*p.tickerSpeed)
+  const first=origin+Math.floor((left-origin)/spacing)*spacing
+  const y=horizon-H*p.horizon/100*p.tickerY/100
+  const top=y-metrics.actualBoundingBoxAscent
+  const warm=hsl(p.hue+27,65,44), shadow=hsl(p.hue+41,63,22)
+  const ink=ctx.createLinearGradient(0,top,0,y)
+  ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+29,62,33));ink.addColorStop(1,shadow)
+  ctx.lineWidth=Math.max(1,p.tickerSize*.009);ctx.strokeStyle=shadow;ctx.lineJoin='round'
+  for(let x=first-spacing;x<right+spacing;x+=spacing){
+    for(let k=p.echoes;k>0;k--){
+      ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
+      ctx.strokeText(text,x-k*p.echoGap,y+k*p.echoGap)
+    }
+    ctx.globalAlpha=1;ctx.fillStyle=ink;ctx.fillText(text,x,y);ctx.strokeText(text,x,y)
+  }
+  ctx.restore()
+}
 export function render(ctx,phase,p){
   phase%=1
   const art=artwork(p), col=art.colors
+  const beat=phase*p.beats*3,step=Math.floor(beat),blend=Math.min(1,Math.max(0,(beat%1-.82)/.18))
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
   const focal=(W/2)/Math.tan(p.fov*rad/2)
   const yaw=p.yaw*rad, pitch=p.pitch*rad
@@ -138,6 +162,7 @@ export function render(ctx,phase,p){
   for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
     ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
   ctx.globalAlpha=1
+  drawTicker(ctx,phase,p,left,right,horizon)
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
   const ridge=[[0,36],[.11,73],[.18,43],[.25,65],[.37,18],[.47,43],[.55,22],[.67,67],[.79,111],[.85,89],[.93,54],[1,63]]
   const groundBottom=Math.max(bottom,horizon+bend(right)+100)
@@ -195,7 +220,14 @@ export function render(ctx,phase,p){
     ctx.drawImage(art.shadow,x-125*zoom,foot-13*zoom,158*zoom,23*zoom)
     const lean=p.wind*.047*Math.sin(phase*TAU+f.phase)
     ctx.save();ctx.translate(x,foot);ctx.transform(1,0,lean,1,0,0)
-    ctx.rotate(-p.lens*.33*angle);ctx.drawImage((depth>10 && p.mist>.01 ? art.distant : art.flowers)[f.variation],-89*zoom,-223*zoom,184*zoom,height)
+    ctx.rotate(-p.lens*.33*angle)
+    const sprites=depth>10 && p.mist>.01 ? art.distant : art.flowers
+    const group=(f.variation%3+step)%3, slot=f.variation
+    ctx.drawImage(sprites[group*12+slot],-89*zoom,-223*zoom,184*zoom,height)
+    if(blend>0){
+      ctx.globalAlpha*=blend
+      ctx.drawImage(sprites[((group+1)%3)*12+slot],-89*zoom,-223*zoom,184*zoom,height)
+    }
     ctx.restore()
   }
   ctx.restore()
