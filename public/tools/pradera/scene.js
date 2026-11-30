@@ -1,4 +1,4 @@
-export const defaults={style:1,world:0,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
+export const defaults={style:1,world:0,ridgeHeight:1,sunRise:.45,sunSize:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
   spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,tickerArch:.55,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
@@ -422,7 +422,8 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
     const pc=posterColors(p.hue,p.world)
     sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
-    const sunR=H*.1,sunX=W*.52+panorama*.8,sunY=horizon-H*p.horizon/100*.16
+    // El sol se apoya en la base de la cordillera; su altura se mide en radios sobre esa línea.
+    const sunR=H*.1*p.sunSize,sunX=W*.52+panorama*.8,sunY=horizon+seamNow-sunR*p.sunRise
     if(pc.sunRings){
       // Halo de anillos concéntricos alternando durazno, naranja y crema, como un arcoíris.
       const rings=pc.sunRings
@@ -455,7 +456,7 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
   // El color que rodea la franja con nubes y letras es uniforme. Solo esa franja necesita rasterizarse.
   const bandTop=Math.floor(Math.min(horizon-H*p.horizon/100-12,
     horizon-H*p.horizon/100*p.tickerY/100-p.tickerSize*p.tickerHeight*1.6-32))
-  const bandBottom=Math.ceil(Math.max(horizon+32,horizon-H*p.horizon/100*p.tickerY/100+p.tickerSize*p.tickerHeight*.6+p.echoes*p.echoGap+32))
+  const bandBottom=Math.ceil(Math.max(horizon+seamNow+32,horizon-H*p.horizon/100*p.tickerY/100+p.tickerSize*p.tickerHeight*.6+p.echoes*p.echoGap+32))
   const width=Math.ceil(right-left),height=bandBottom-bandTop
   if(skyLayer.width!==width)skyLayer.width=width
   if(skyLayer.height!==height)skyLayer.height=height
@@ -474,19 +475,21 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
 // Cordilleras en orden estricto: una fila de triángulos idénticos, a distancia fija y alineados.
 // Las tres capas comparten picos y velocidad; solo cambia la altura, como chevrones en eco.
 const sierras=[
-  {base:0,count:10,rise:118,haze:.5},
-  {base:0,count:10,rise:82,haze:.28},
-  {base:0,count:10,rise:46,haze:.08}
+  {base:0,count:10,rise:64,haze:.5},
+  {base:0,count:10,rise:44,haze:.28},
+  {base:0,count:10,rise:24,haze:.08}
 ]
 const period=1600
 const peaks=sierras.map(({count,rise,base})=>Array.from({length:count},(_,i)=>(
   {valley:i/count, peak:(i+.5)/count, height:base+rise, low:base})))
-function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
+// Línea donde termina el campo de flores; la cordillera y el sol se apoyan en ella.
+let seamNow=0
+function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art,scale=1){
   for(const [layer,{haze,count}] of sierras.entries()){
     const offset=panorama*.86
     const first=Math.floor((left-offset)/period)-1,last=Math.ceil((right-offset)/period)
     const ridge=new Path2D(),faces=[]
-    const at=(tile,u,h)=>{const x=(tile+u)*period+offset;return [x,horizon+bend(x)-h]}
+    const at=(tile,u,h)=>{const x=(tile+u)*period+offset;return [x,horizon+seamNow+bend(x)-h*scale]}
     ridge.moveTo(at(first,0,0)[0],bottom)
     for(let tile=first;tile<=last;tile++)for(const [i,t] of peaks[layer].entries()){
       const v=at(tile,t.valley,t.low),top=at(tile,t.peak,t.height)
@@ -549,9 +552,11 @@ export function render(ctx,phase,p){
     const scale=focal/opticalDepth*((1-p.lens)+p.lens*Math.cos(angle))
     return {x,angle,scale,foot:horizon+bend(x)+p.camera*scale/Math.cos(pitch)}
   }
+  // Las flores más lejanas no llegan al horizonte matemático: se calcula dónde se apoyan.
+  const far=project(lateral,DEPTH-1.2)
+  seamNow=far ? Math.max(0,far.foot-horizon-bend(far.x)) : 0
   paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,bend)
   const groundBottom=Math.max(bottom,horizon+bend(right)+100)
-  drawSierras(ctx,left,right,groundBottom,horizon,panorama,bend,col,art)
   let earth
   if(poster)earth=pattern(ctx,art,'grassTex')
   else{
@@ -560,11 +565,13 @@ export function render(ctx,phase,p){
     earth.addColorStop(.50,hsl(col.ground,54,65));earth.addColorStop(.85,hsl(col.ground+7,48,56));earth.addColorStop(1,hsl(col.ground+14,48,48))
   }
   ctx.beginPath();ctx.moveTo(left,groundBottom)
-  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
+  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+seamNow+bend(x))
   ctx.lineTo(right,groundBottom);ctx.fillStyle=earth;ctx.fill()
   ctx.beginPath()
-  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
+  for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+seamNow+bend(x))
   ctx.strokeStyle=poster ? art.pc.ink : hsl(col.ground+17,49,34);ctx.lineWidth=poster ? 2.5 : 1.4;ctx.stroke()
+  // La cordillera va encima del suelo, apoyada donde terminan las flores.
+  drawSierras(ctx,left,right,groundBottom+seamNow,horizon,panorama,bend,col,art,p.ridgeHeight)
   if(poster){
     // Matas de pasto granulado que avanzan con la cámara: dan profundidad a la textura plana.
     let start=turf.findIndex(t=>t.z>=travel)
