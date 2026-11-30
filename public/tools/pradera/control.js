@@ -114,9 +114,9 @@ resetCamera.onclick=()=>{
   }
 }
 document.getElementById('pradera-spins').closest('label').after(resetCamera)
-let playing=true, exporting=false, phase=0, previous=performance.now()
+let playing=true, exporting=false, phase=0, previous=null
 function frame(now) {
-  if(playing && !exporting) phase=(phase+(now-previous)/(settings.duration*1000))%1
+  if(previous!==null && playing && !exporting) phase=(phase+Math.max(0,now-previous)/(settings.duration*1000))%1
   previous=now
   if(!exporting) render(context,phase,settings)
   requestAnimationFrame(frame)

@@ -139,7 +139,7 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   ctx.restore()
 }
 export function render(ctx,phase,p){
-  phase%=1
+  phase-=Math.floor(phase)
   const art=artwork(p), col=art.colors
   const beat=phase*p.beats*3,step=Math.floor(beat),blend=Math.min(1,Math.max(0,(beat%1-.82)/.18))
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
