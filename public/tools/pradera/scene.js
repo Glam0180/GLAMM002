@@ -1,5 +1,5 @@
 export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
-  clouds:.6,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
+  clouds:.6,flowerHue:8,skyHue:188,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
   spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
@@ -38,9 +38,10 @@ function ellipse(c,x,y,rx,ry,rotation,fill){
 // Cada familia conserva su silueta cuando el pulso cambia el pigmento.
 function flower(index,group,hue){
   const c=surface(184,236),g=c.getContext('2d'),r=rng(700+index)
-  const pigments=[7,323,49].map(h=>hsl(h+hue-359,95,58))
-  const tone=pigments[group], accent=pigments[(group+2)%3]
-  const leaf=hsl(106+hue-359,86,30),x=77+(r()-.5)*34,y=59+r()*14
+  const petalHue=hue+120*group
+  const tone=hsl(petalHue,93,55),accent=hsl(petalHue+22,91,65)
+  const center=hsl(petalHue-24,84,42)
+  const leaf=hsl(106,86,30),x=77+(r()-.5)*34,y=59+r()*14
   g.beginPath();g.moveTo(89,223);g.quadraticCurveTo(91,153,x,y)
   g.lineWidth=2.5;g.strokeStyle=leaf;g.stroke()
   for(let k=0;k<3;k++){
@@ -60,7 +61,7 @@ function flower(index,group,hue){
   if(index%3===0){
     const count=14+index%2
     for(let k=0;k<count;k++)petal(k*TAU/count,52+r()*5,5.7+r()*.8,(r()-.5)*5,tone)
-    ellipse(g,0,0,16,16,0,accent);ellipse(g,0,0,8,8,0,pigments[(group+1)%3])
+    ellipse(g,0,0,16,16,0,accent);ellipse(g,0,0,8,8,0,center)
   }else if(index%3===1){
     // Corola en copa: los lóbulos del fondo asoman entre los del abanico frontal.
     g.translate(0,17)
@@ -113,12 +114,14 @@ function clouds(){
 const skyPrint=clouds()
 let cached={}
 function artwork(p){
-  if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist){
-    cached={hue:p.hue,noise:p.noise,flowers:Array.from({length:36},(_,i)=>flower(i%12,Math.floor(i/12),p.hue)),shadow:groundShadow(p.hue,p.noise)}
+  if(p.flowerHue!==cached.flowerHue || p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist){
+    cached={flowerHue:p.flowerHue,hue:p.hue,noise:p.noise,flowers:Array.from({length:36},(_,i)=>flower(i%12,Math.floor(i/12),p.flowerHue)),shadow:groundShadow(p.hue,p.noise)}
     cached.colors=palette(p.hue)
     cached.mist=p.mist
     cached.distant=cached.flowers.map(sprite=>{
       const c=surface(sprite.width,sprite.height),g=c.getContext('2d')
+      g.drawImage(sprite,0,0)
+      g.globalCompositeOperation='source-atop'
       g.filter='blur('+(p.mist*4)+'px)';g.drawImage(sprite,0,0);return c
     })
   }
@@ -157,8 +160,8 @@ function drawTicker(ctx,phase,p,left,right,horizon){
 }
 function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
   const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
-  sky.addColorStop(0,hsl(p.hue+41,48,26));sky.addColorStop(.43,col.blue)
-  sky.addColorStop(.72,col.blue);sky.addColorStop(.89,col.apricot);sky.addColorStop(1,col.gold)
+  sky.addColorStop(0,hsl(p.skyHue+19,63,36));sky.addColorStop(.43,hsl(p.skyHue,65,55))
+  sky.addColorStop(.72,hsl(p.skyHue-5,56,68));sky.addColorStop(.89,hsl(p.skyHue-16,52,80));sky.addColorStop(1,hsl(p.skyHue-23,61,90))
   ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
   ctx.globalAlpha=p.clouds
   for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
@@ -182,7 +185,7 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
   const layer=skyLayer.getContext('2d',{alpha:false})
   layer.setTransform(1,0,0,1,-left,-bandTop)
   paintSky(layer,phase,p,col,left,left+width,bandTop,bandBottom,horizon,panorama)
-  ctx.fillStyle=hsl(p.hue+41,48,26);ctx.fillRect(left,top,width,bottom-top)
+  ctx.fillStyle=hsl(p.skyHue+19,63,36);ctx.fillRect(left,top,width,bottom-top)
   // Cada franja sigue la tangente local: los trazos oblicuos siguen siendo continuos.
   for(let i=0;i<width;i+=16){
     const n=Math.min(16,width-i),x=left+i,dy=bend(x)
@@ -267,19 +270,15 @@ export function render(ctx,phase,p){
     const rhythm=beat*(1+(f.variation%3===0?1:0))+f.phase/TAU*3
     const pulse=p.beats ? p.disco*((1+Math.cos(rhythm*TAU))*.5)**5 : 0
     const colorBeat=beat+(p.beats ? p.disco*(f.phase/TAU*2+f.keep) : 0)
-    const step=Math.floor(colorBeat),blend=Math.max(0,(colorBeat%1-.82)/.18)
+    const step=Math.floor(colorBeat)
     const lean=pulse*.18*Math.sin(f.phase)+p.wind*.047*Math.sin(phase*TAU+f.phase)
     ctx.save();ctx.translate(x,foot);ctx.transform(1,0,lean,1,0,0)
     ctx.rotate(-p.lens*.33*angle)
     ctx.scale(1+pulse*.07,1+pulse*.12)
     const sprites=depth>10 && p.mist>.01 ? art.distant : art.flowers
     const group=(f.variation%3+step)%3, slot=f.variation
-    ctx.globalAlpha*=1-(p.beats ? p.disco*.28*(1-pulse) : 0)
+    ctx.globalAlpha=1
     ctx.drawImage(sprites[group*12+slot],-89*zoom,-223*zoom,184*zoom,height)
-    if(blend>0){
-      ctx.globalAlpha*=blend
-      ctx.drawImage(sprites[((group+1)%3)*12+slot],-89*zoom,-223*zoom,184*zoom,height)
-    }
     ctx.restore()
   }
   ctx.restore()

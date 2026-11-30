@@ -42,7 +42,7 @@ const groups = [
     ['echoFade','Opacidad de ecos',0,1,.01]]],
   ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['flowerHue','Flores · tríada (°)',0,359,1],['skyHue','Cielo · tono (°)',0,359,1],['hue','Terreno y ticker (°)',0,359,1]]]
 ]
 const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)
 const fovFromFocal=mm=>2*Math.atan(18/mm)*180/Math.PI
@@ -85,9 +85,10 @@ for (const [section,controls] of groups) {
       if(dial) dial.style.transform='rotate('+(-135+270*(settings[key]-min)/(max-min))+'deg)'
       output.value=input.value+(key==='focalMM' ? ' mm' : '')
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
-      if(key==='hue') {
+      if(['hue','flowerHue','skyHue'].includes(key)) {
         const {blue,rose,gold}=palette(settings.hue)
-        const stops=[blue,rose,gold].flatMap((color,i)=>[
+        const tones=key==='hue' ? [blue,rose,gold] : (key==='flowerHue' ? [0,120,240] : [19,0,-23]).map(offset=>'hsl('+(settings[key]+offset)+' 78% 56%)')
+        const stops=tones.flatMap((color,i)=>[
           color+' '+(i*100/3)+'%', color+' '+((i+1)*100/3)+'%'
         ])
         output.style.borderImage='linear-gradient(90deg,'+stops.join(',')+') 1'
