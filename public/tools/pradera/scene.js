@@ -471,20 +471,20 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
     ctx.restore()
   }
 }
-// Cordilleras geométricas: triángulos de lados rectos cuyas alturas siguen un compás
-// (alto, bajo, medio…). Cada capa tiene su propio número de picos para que los ritmos se crucen.
+// Cordilleras geométricas con ritmo regular: triángulos simétricos a distancia fija,
+// alternando alto y bajo. Las capas tienen 16, 12, 8 y 6 picos por vuelta (múltiplos entre sí)
+// y cada una va medio paso desfasada de la anterior, así los picos se intercalan.
 const sierras=[
-  {base:58,count:11,rise:92,beat:[1,.46,.78,.34,.9,.58],haze:.76},
-  {base:36,count:8,rise:84,beat:[.62,1,.4,.82,.5],haze:.51},
-  {base:18,count:6,rise:70,beat:[.85,.45,1,.6],haze:.28},
-  {base:4,count:5,rise:52,beat:[.5,1,.7],haze:.08}
+  {base:58,count:16,rise:62,beat:[1,.55],haze:.76},
+  {base:36,count:12,rise:72,beat:[1,.55],haze:.51},
+  {base:18,count:8,rise:74,beat:[1,.55],haze:.28},
+  {base:4,count:6,rise:62,beat:[1,.55],haze:.08}
 ]
 const period=1600
-// Cada pico se corre un poco del centro: las caras izquierda y derecha cambian de ancho con el compás.
-const peaks=sierras.map(({count,beat,rise,base},layer)=>Array.from({length:count},(_,i)=>({
-  valley:i/count, peak:(i+.5+.16*Math.sin(i*2.1+layer))/count,
-  height:base+rise*beat[i%beat.length], low:base*(.6+.2*((i+layer)%2))
-})))
+const peaks=sierras.map(({count,beat,rise,base},layer)=>Array.from({length:count},(_,i)=>{
+  const shift=layer%2 ? .5 : 0
+  return {valley:(i+shift)/count, peak:(i+.5+shift)/count, height:base+rise*beat[i%beat.length], low:base}
+}))
 function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
   for(const [layer,{haze,count}] of sierras.entries()){
     const offset=panorama*(.84+.05*layer)
