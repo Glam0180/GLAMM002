@@ -247,8 +247,9 @@ function paintClouds(ctx,phase,p,left,right,horizon,panorama,alpha){
   ctx.globalAlpha=1
 }
 // Estrellas fugaces: trazo vectorial negro y fino, paralelo al ticker, con un destello en la punta.
-const meteorSeeds=(()=>{const r=rng(321);return Array.from({length:16},()=>({
-  x:.1+r()*.9,y:.05+r()*.45,dir:r()<.5?-1:1,slope:.28+r()*.3,arc:.12+r()*.18,
+// Alturas escalonadas en todo el cielo (de arriba al horizonte): la i-ésima cae en su propia franja.
+const meteorSeeds=(()=>{const r=rng(321);return Array.from({length:16},(_,i)=>({
+  x:.1+r()*.9,y:.04+.92*(((i*7)%16)+.2+r()*.6)/16,dir:r()<.5?-1:1,slope:.28+r()*.3,arc:.12+r()*.18,
   cycles:2+Math.floor(r()*3),offset:r(),life:.09+r()*.06,len:.22+r()*.16}))})()
 function paintMeteors(ctx,phase,p,left,right,horizon,inkColor){
   const skyTop=horizon-H*p.horizon/100, skyH=H*p.horizon/100
