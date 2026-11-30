@@ -1,6 +1,6 @@
 export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:359,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
-  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerY:58,tickerOffset:0,tickerSpeed:1,
+  spins:0,squeeze:1,perspective:1,beats:2,tickerSize:185,tickerWidth:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -48,27 +48,36 @@ function flower(index,group,hue){
     ellipse(g,20,-14,29,6.5,-.56,leaf);g.restore()
   }
   g.translate(x,y);g.rotate((r()-.5)*.8);g.scale(1,.78+r()*.22)
+  // Un pétalo nace estrecho, se ensancha en el tercio exterior y vuelve a la base.
+  function petal(angle,length,width,curve,fill){
+    g.save();g.rotate(angle)
+    g.beginPath();g.moveTo(0,1)
+    g.bezierCurveTo(length*.32,curve-width*.25,length*.64,curve-width*1.25,length*.88,curve-width*.83)
+    g.bezierCurveTo(length*1.09,curve-width*.5,length*1.05,curve+width*.56,length*.88,curve+width*.8)
+    g.bezierCurveTo(length*.62,curve+width*1.12,length*.27,width*.20,0,1)
+    g.closePath();g.fillStyle=fill;g.fill();g.restore()
+  }
   if(index%3===0){
-    for(let k=0;k<15;k++){
-      g.save();g.rotate(k*TAU/15);ellipse(g,27,0,26,6.4,0,tone);g.restore()
-    }
+    const count=14+index%2
+    for(let k=0;k<count;k++)petal(k*TAU/count,52+r()*5,5.7+r()*.8,(r()-.5)*5,tone)
     ellipse(g,0,0,16,16,0,accent);ellipse(g,0,0,8,8,0,pigments[(group+1)%3])
   }else if(index%3===1){
-    for(let k=0;k<7;k++){
-      const a=k*TAU/7
-      ellipse(g,23*Math.cos(a),20*Math.sin(a),18,19,0,accent)
-    }
-    for(let k=0;k<7;k++){
-      const a=k*TAU/7
-      ellipse(g,23*Math.cos(a),9+17*Math.sin(a),18,16,0,tone)
-    }
-    ellipse(g,0,10,27,21,0,tone)
+    // Corola en copa: los lóbulos del fondo asoman entre los del abanico frontal.
+    g.translate(0,17)
+    for(let k=0;k<6;k++)petal(-2.87+k*.52,41+10*Math.sin(k*Math.PI/5),10.3,-2,accent)
+    for(let k=0;k<7;k++)petal(-3.02+k*.48,36+10*Math.sin(k*Math.PI/6),10.5,3,tone)
+    g.beginPath();g.moveTo(-29,-4);g.quadraticCurveTo(-19,13,0,15)
+    g.quadraticCurveTo(22,12,30,-5);g.quadraticCurveTo(0,-14,-29,-4);g.fillStyle=tone;g.fill()
   }else{
-    for(let k=0;k<21;k++){
-      const a=k*TAU/21
-      ellipse(g,29*Math.cos(a),29*Math.sin(a),6,6,0,tone)
+    // Roseta dentada: puntas cortas y muescas visibles hasta en el plano medio.
+    g.beginPath()
+    for(let k=0;k<19;k++){
+      const a=k*TAU/19,b=(k+1)*TAU/19,m=(a+b)/2,rad=36+r()*3
+      if(k===0)g.moveTo(26*Math.cos(a),26*Math.sin(a))
+      g.quadraticCurveTo(rad*Math.cos(m-.05),rad*Math.sin(m-.05),rad*Math.cos(m),rad*Math.sin(m))
+      g.quadraticCurveTo(rad*Math.cos(m+.04),rad*Math.sin(m+.04),26*Math.cos(b),26*Math.sin(b))
     }
-    ellipse(g,0,0,30,30,0,tone)
+    g.closePath();g.fillStyle=tone;g.fill()
   }
   return c
 }
@@ -120,21 +129,27 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   ctx.font=p.tickerSize+'px Rilley'
   ctx.textBaseline='alphabetic'
   const text='POR AMARTE',metrics=ctx.measureText(text)
-  const spacing=metrics.width+p.tickerSize*.72
-  const origin=70+spacing*(p.tickerOffset/100-phase*p.tickerSpeed)
+  ctx.scale(p.tickerWidth,1)
+  left/=p.tickerWidth;right/=p.tickerWidth
+  const outline=Math.max(1,p.tickerSize*.009), weight=p.tickerSize*p.tickerWeight/100
+  const spacing=metrics.width+weight+p.tickerSize*.72
+  const origin=70/p.tickerWidth+spacing*(p.tickerOffset/100+phase*p.tickerSpeed)
   const first=origin+Math.floor((left-origin)/spacing)*spacing
   const y=horizon-H*p.horizon/100*p.tickerY/100
   const top=y-metrics.actualBoundingBoxAscent
   const warm=hsl(p.hue+27,65,44), shadow=hsl(p.hue+41,63,22)
   const ink=ctx.createLinearGradient(0,top,0,y)
   ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+29,62,33));ink.addColorStop(1,shadow)
-  ctx.lineWidth=Math.max(1,p.tickerSize*.009);ctx.strokeStyle=shadow;ctx.lineJoin='round'
+  ctx.lineJoin='round'
   for(let x=first-spacing;x<right+spacing;x+=spacing){
+    ctx.lineWidth=outline+weight;ctx.strokeStyle=shadow
     for(let k=p.echoes;k>0;k--){
       ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
       ctx.strokeText(text,x-k*p.echoGap,y+k*p.echoGap)
     }
-    ctx.globalAlpha=1;ctx.fillStyle=ink;ctx.fillText(text,x,y);ctx.strokeText(text,x,y)
+    ctx.globalAlpha=1;ctx.lineWidth=2*outline+weight;ctx.strokeText(text,x,y)
+    if(weight>0){ctx.strokeStyle=ink;ctx.lineWidth=weight;ctx.strokeText(text,x,y)}
+    ctx.fillStyle=ink;ctx.fillText(text,x,y)
   }
   ctx.restore()
 }
