@@ -7,7 +7,7 @@ export const defaults={style:1,world:0,
   tickerOffset:0,tickerSpeed:1,echoes:2,echoGap:4,echoFade:.34,sparkles:8,sparkleSize:1,
   beats:6,disco:.78,density:.78,size:1.3,wind:.45,noise:.75,
   ridgeHeight:1,ridgeCount:5,ridgeWidth:.96,ridgeHue:-85,ridgeLight:-32,
-  saturation:1,curve:0,brightness:1,grain:0,
+  saturation:1,curve:0,brightness:1,grain:0,horizonGlow:.6,
   clouds:.95,sunRise:.14,sunSize:1.16,sunX:0,meteors:5,meteorLength:1,hue:188}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -477,8 +477,13 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
   if(p.style===1){
     // Cobalto casi plano y un sol rojo de contorno negro que asoma detrás de las lomas.
     const pc=posterColors(p.hue,p.world)
-    sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
-    ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
+    // Termina en la línea donde se apoyan montañas y flores, con un azul muy claro al fondo.
+    const skyLine=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+seamNow)
+    const [kh]=(worlds[p.world]||worlds[0]).sky, glow=p.horizonGlow
+    skyLine.addColorStop(0,pc.skyTop);skyLine.addColorStop(.35*(1-glow*.3),pc.sky)
+    if(glow>0){skyLine.addColorStop(1-glow*.45,pc.skyLow);skyLine.addColorStop(1,hsl(kh+p.hue-218,88,91))}
+    else skyLine.addColorStop(1,pc.skyLow)
+    ctx.fillStyle=skyLine;ctx.fillRect(left,top,right-left,bottom-top)
     // El sol se apoya en la base de la cordillera; su altura se mide en radios sobre esa línea.
     const sunR=H*.1*p.sunSize,sunX=W*.52+panorama*.8+W*p.sunX/100,sunY=horizon+seamNow-sunR*p.sunRise
     if(pc.sunRings){

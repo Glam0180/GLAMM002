@@ -51,7 +51,7 @@ const groups = [
   ['Montañas', [['ridgeHeight','Altura (×)',0,2.5,.05],['ridgeCount','Cantidad de picos',2,16,1],
     ['ridgeWidth','Ancho de cada pico',.2,1,.01],['ridgeHue','Tono (°)',-180,180,1],['ridgeLight','Luz',-40,20,1]]],
   ['Imagen', [['saturation','Saturación',0,2,.01],['curve','Curvas · contraste en S',-1,1,.01],['brightness','Brillo',.5,1.5,.01],['grain','Grano de impresión',0,1,.01]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['horizonGlow','Azul claro del horizonte',0,1,.01],
     ['sunX','Posición X del sol (%)',-60,60,.5],['sunRise','Posición Y del sol',-1,2,.01],
     ['meteors','Estrellas fugaces',0,16,1],['meteorLength','Largo de las estelas (×)',.3,2.5,.05],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
 ]
