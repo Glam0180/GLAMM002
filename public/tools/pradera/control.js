@@ -134,6 +134,21 @@ const fontButtons=[['RILLEY',0],['SCRIPT',1]].map(([label,value])=>{
 function paintFont(){for(const [button,value] of fontButtons)button.setAttribute('aria-pressed',String(settings.tickerFont===value))}
 paintFont()
 document.getElementById('pradera-tickerSize').closest('label').before(fontRow)
+// Mundos de color: solo cambian la paleta, las formas quedan iguales.
+const worldRow=document.createElement('div')
+worldRow.className='y-btns tres'
+const worldButtons=[['BASE',0],['1',1],['2',2]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.world=value;paintWorld()}
+  worldRow.append(button)
+  return [button,value]
+})
+function paintWorld(){for(const [button,value] of worldButtons)button.setAttribute('aria-pressed',String(settings.world===value))}
+paintWorld()
+const worldLabel=document.createElement('div')
+worldLabel.className='y-tlab';worldLabel.textContent='Mundo de color'
+document.getElementById('pradera-hue').closest('label').after(worldLabel,worldRow)
 const resetCamera=document.createElement('button')
 resetCamera.className='cam-btn'
 resetCamera.textContent='RESTABLECER CÁMARA'

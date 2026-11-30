@@ -1,4 +1,4 @@
-export const defaults={style:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
+export const defaults={style:1,world:0,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
   spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
@@ -18,12 +18,33 @@ const hsl=(h,s,l)=>'hsl('+h+' '+s+'% '+l+'%)'
 export function palette(hue){
   return {sky:hue,ground:(hue+240)%360,flowers:(hue+120)%360}
 }
-// Estética AFICHE: tintas planas de serigrafía, rotadas desde el azul cobalto base.
-function posterColors(hue){
-  const rot=hue-218, P=(h,s,l)=>hsl(h+rot,s,l)
-  return {skyTop:P(234,92,36),sky:P(229,90,50),skyLow:P(222,96,58),sun:P(4,100,52),
-    peri:P(228,100,84),periDark:P(232,52,56),pale:P(230,100,95),yellow:P(54,100,62),yellowDark:P(42,92,44),
-    green:P(102,76,40),lime:P(78,92,52),leaf:P(112,70,27),deep:P(108,82,8)}
+// Estética AFICHE: tintas planas de serigrafía. Cada mundo es una paleta completa;
+// el control de tono la gira a partir de 218°, así el valor por defecto da los colores del cartel.
+const worlds=[
+  // BASE · cobalto, sol rojo, pasto lima y tréboles pervinca.
+  {skyTop:[234,92,36],sky:[229,90,50],skyLow:[222,96,58],sun:[4,100,52],
+    peri:[228,100,84],periDark:[232,52,56],yellow:[54,100,62],yellowDark:[42,92,44],pale:[230,100,95],paleDark:[232,52,56],
+    stem:[228,100,84],center:[54,100,62],center2:[4,100,52],title:[54,100,62],
+    green:[102,76,40],lime:[78,92,52],leaf:[112,70,27],deep:[108,82,8],
+    script:{red:[4,80,50],wine:[358,85,30],rim:[50,100,60],glow:[52,100,62],core:[56,100,90]}},
+  // 1 · girasoles: cielo rojo a naranja, suelo dorado, sol crema, flores amarillas, rosa y azul.
+  {skyTop:[350,82,50],sky:[2,86,56],skyLow:[24,96,60],sun:[22,80,92],
+    peri:[47,97,56],periDark:[32,92,38],yellow:[312,78,68],yellowDark:[305,58,42],pale:[214,86,70],paleDark:[226,62,44],
+    stem:[142,62,32],center:[22,62,26],center2:[172,70,36],title:[48,98,58],
+    green:[36,96,52],lime:[46,98,58],leaf:[18,68,34],deep:[30,92,40],
+    script:{red:[312,76,62],wine:[300,62,26],rim:[50,100,62],glow:[48,100,60],core:[52,100,90]}},
+  // 2 · festival: cielo turquesa a durazno, pasto salvia, flores rosa, crema y azul, tallos petróleo.
+  {skyTop:[196,62,46],sky:[191,56,60],skyLow:[28,78,84],sun:[22,94,62],
+    peri:[346,82,73],periDark:[352,72,42],yellow:[40,66,91],yellowDark:[205,42,44],pale:[200,72,62],paleDark:[212,62,36],
+    stem:[176,46,26],center:[205,76,48],center2:[346,82,60],title:[356,80,55],
+    green:[82,36,56],lime:[68,46,68],leaf:[160,38,30],deep:[165,42,20],
+    script:{red:[356,80,52],wine:[350,72,28],rim:[40,100,66],glow:[34,100,64],core:[46,100,90]}}
+]
+function posterColors(hue,world=0){
+  const rot=hue-218, w=worlds[world]||worlds[0], P=([h,s,l])=>hsl(h+rot,s,l)
+  const out={}
+  for(const [key,value] of Object.entries(w))if(key!=='script')out[key]=P(value)
+  return out
 }
 const ink='#050505'
 function speckles(w,h,count,colors,base,seed,shape){
@@ -67,10 +88,10 @@ function heart(g,s,fill,vein){
 // Tréboles y margaritas planas como los del afiche: tinta pervinca, amarilla o blanca.
 function posterFlower(index,group,col){
   const c=surface(184,236),g=c.getContext('2d'),r=rng(900+index)
-  const tone=[col.peri,col.yellow,col.pale][group], vein=[col.periDark,col.yellowDark,col.periDark][group]
+  const tone=[col.peri,col.yellow,col.pale][group], vein=[col.periDark,col.yellowDark,col.paleDark][group]
   const x=77+(r()-.5)*34,y=62+r()*14
   g.beginPath();g.moveTo(89,222);g.quadraticCurveTo(95+(r()-.5)*20,150,x,y)
-  g.lineWidth=5;g.strokeStyle=ink;g.stroke();g.lineWidth=2.6;g.strokeStyle=col.peri;g.stroke()
+  g.lineWidth=5;g.strokeStyle=ink;g.stroke();g.lineWidth=2.6;g.strokeStyle=col.stem;g.stroke()
   g.translate(x,y);g.rotate((r()-.5)*.9);g.scale(1,.8+r()*.2)
   if(index%3===0){
     for(let k=0;k<4;k++){g.save();g.rotate(Math.PI/4+k*Math.PI/2);heart(g,37,tone,vein);g.restore()}
@@ -81,7 +102,7 @@ function posterFlower(index,group,col){
       g.save();g.rotate(k*TAU/12);g.beginPath();g.ellipse(25,0,21,7.5,0,0,TAU)
       g.fillStyle=tone;g.fill();g.lineWidth=1.6;g.strokeStyle=vein;g.stroke();g.restore()
     }
-    ellipse(g,0,0,13,13,0,group===1?col.sun:col.yellow)
+    ellipse(g,0,0,13,13,0,group===1?col.center2:col.center)
   }
   return outlined(c,3.2)
 }
@@ -178,9 +199,9 @@ const skyPrint=clouds()
 let cached={}
 function artwork(p){
   const poster=p.style===1
-  if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist || poster!==cached.poster){
-    const colors=palette(p.hue), pc=posterColors(p.hue)
-    cached={colors,pc,poster,hue:p.hue,noise:p.noise,patterns:new WeakMap(),
+  if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist || poster!==cached.poster || p.world!==cached.world){
+    const colors=palette(p.hue), pc=posterColors(p.hue,p.world)
+    cached={colors,pc,poster,world:p.world,hue:p.hue,noise:p.noise,patterns:new WeakMap(),
       flowers:Array.from({length:36},(_,i)=>poster ? posterFlower(i%12,Math.floor(i/12),pc)
         : flower(i%12,Math.floor(i/12),colors.flowers)),
       shadow:poster ? posterShadow() : groundShadow(colors.ground,p.noise)}
@@ -197,15 +218,15 @@ function artwork(p){
 }
 // ═══ Ticker SCRIPT: rotulado rojo con borde vino y halo amarillo, ondulado y con destellos ═══
 const scriptText='Por Amarte'
-function scriptColors(hue){
-  const rot=hue-218, P=(h,s,l,a=1)=>'hsla('+(h+rot)+' '+s+'% '+l+'% / '+a+')'
-  return {red:P(4,80,50),wine:P(358,85,30),rim:P(50,100,60),glow:P(52,100,62,.95),core:P(56,100,90)}
+function scriptColors(hue,world=0){
+  const rot=hue-218, w=(worlds[world]||worlds[0]).script, P=([h,s,l],a=1)=>'hsla('+(h+rot)+' '+s+'% '+l+'% / '+a+')'
+  return {red:P(w.red),wine:P(w.wine),rim:P(w.rim),glow:P(w.glow,.95),core:P(w.core)}
 }
 let scriptCache={}
 function scriptSprite(p){
-  const key=[p.tickerSize,p.tickerWeight,p.hue].join()
+  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world].join()
   if(scriptCache.key===key)return scriptCache
-  const size=p.tickerSize, c=scriptColors(p.hue), weight=size*p.tickerWeight/100
+  const size=p.tickerSize, c=scriptColors(p.hue,p.world), weight=size*p.tickerWeight/100
   const probe=surface(1,1).getContext('2d');probe.font=size+'px Yellowtail'
   const m=probe.measureText(scriptText), pad=Math.ceil(size*.42+weight)
   const ascent=Math.ceil(m.actualBoundingBoxAscent), descent=Math.ceil(m.actualBoundingBoxDescent)
@@ -228,9 +249,9 @@ function scriptSprite(p){
 }
 // Estrella de cuatro puntas largas y cuatro cortas, roja sobre un resplandor amarillo.
 let sparkCache={}
-function sparkSprite(hue){
-  if(sparkCache.hue===hue)return sparkCache.sprite
-  const c=scriptColors(hue),s=surface(128,128),g=s.getContext('2d')
+function sparkSprite(hue,world){
+  if(sparkCache.hue===hue && sparkCache.world===world)return sparkCache.sprite
+  const c=scriptColors(hue,world),s=surface(128,128),g=s.getContext('2d')
   const glow=g.createRadialGradient(64,64,0,64,64,62)
   glow.addColorStop(0,c.core);glow.addColorStop(.28,c.glow);glow.addColorStop(1,'hsla(52 100% 62% / 0)')
   g.fillStyle=glow;g.fillRect(0,0,128,128)
@@ -242,7 +263,7 @@ function sparkSprite(hue){
     g.quadraticCurveTo(Math.cos(mid)*4,Math.sin(mid)*4,...tip(k%8))
   }
   g.closePath();g.fillStyle=c.red;g.fill();g.lineWidth=1.5;g.strokeStyle=c.wine;g.stroke()
-  sparkCache={hue,sprite:s};return s
+  sparkCache={hue,world,sprite:s};return s
 }
 const sparkSeeds=(()=>{const r=rng(777);return Array.from({length:32},()=>({
   a:r()*TAU,ring:.95+r()*.3,scale:.55+r()*.7,cycles:2+Math.floor(r()*5),offset:r(),spin:(r()-.5)*.6}))})()
@@ -266,7 +287,7 @@ function drawScriptTicker(ctx,phase,p,left,right,horizon){
   const first=origin+Math.floor((left-origin)/spacing)*spacing
   ctx.translate(0,horizon-H*p.horizon/100*p.tickerY/100)
   ctx.scale(1,p.tickerHeight)
-  const spark=sparkSprite(p.hue)
+  const spark=sparkSprite(p.hue,p.world)
   for(let x=first-spacing;x<right+spacing;x+=spacing){
     for(let k=p.echoes;k>0;k--){
       ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
@@ -306,9 +327,9 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   ctx.translate(0,y)
   ctx.scale(1,p.tickerHeight)
   const top=-metrics.actualBoundingBoxAscent
-  const poster=p.style===1, pc=poster && posterColors(p.hue)
+  const poster=p.style===1, pc=poster && posterColors(p.hue,p.world)
   const warm=hsl(p.hue+128,65,44), shadow=poster ? '#050505' : hsl(p.hue+110,63,22)
-  let ink=pc ? pc.yellow : ctx.createLinearGradient(0,top,0,0)
+  let ink=pc ? pc.title : ctx.createLinearGradient(0,top,0,0)
   if(!pc){ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+122,62,33));ink.addColorStop(1,shadow)}
   // En el afiche el titular va en amarillo con contorno negro grueso, como la caja del cartel.
   if(poster)outline*=2.6
@@ -329,7 +350,7 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
   const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
   if(p.style===1){
     // Cobalto casi plano y un sol rojo de contorno negro que asoma detrás de las lomas.
-    const pc=posterColors(p.hue)
+    const pc=posterColors(p.hue,p.world)
     sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
     const sunR=H*.1,sunX=W*.52+panorama*.8,sunY=horizon-H*p.horizon/100*.16
@@ -363,7 +384,7 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
   const layer=skyLayer.getContext('2d',{alpha:false})
   layer.setTransform(1,0,0,1,-left,-bandTop)
   paintSky(layer,phase,p,col,left,left+width,bandTop,bandBottom,horizon,panorama)
-  ctx.fillStyle=p.style===1 ? posterColors(p.hue).skyTop : hsl(col.sky+19,63,36);ctx.fillRect(left,top,width,bottom-top)
+  ctx.fillStyle=p.style===1 ? posterColors(p.hue,p.world).skyTop : hsl(col.sky+19,63,36);ctx.fillRect(left,top,width,bottom-top)
   // Cada franja sigue la tangente local: los trazos oblicuos siguen siendo continuos.
   for(let i=0;i<width;i+=16){
     const n=Math.min(16,width-i),x=left+i,dy=bend(x)
