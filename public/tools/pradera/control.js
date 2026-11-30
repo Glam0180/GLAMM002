@@ -50,7 +50,7 @@ const groups = [
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
   ['Montañas', [['ridgeHeight','Altura (×)',0,2.5,.05],['ridgeCount','Cantidad de picos',2,16,1],
     ['ridgeWidth','Ancho de cada pico',.2,1,.01],['ridgeHue','Tono (°)',-180,180,1],['ridgeLight','Luz',-40,20,1]]],
-  ['Imagen', [['saturation','Saturación',0,2,.01],['curve','Curvas · contraste en S',-1,1,.01],['brightness','Brillo',.5,1.5,.01]]],
+  ['Imagen', [['saturation','Saturación',0,2,.01],['curve','Curvas · contraste en S',-1,1,.01],['brightness','Brillo',.5,1.5,.01],['grain','Grano de impresión',0,1,.01]]],
   ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],
     ['sunX','Posición X del sol (%)',-60,60,.5],['sunRise','Posición Y del sol',-1,2,.01],
     ['meteors','Estrellas fugaces',0,16,1],['meteorLength','Largo de las estelas (×)',.3,2.5,.05],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
@@ -198,9 +198,10 @@ $('bLoop').onclick=async()=>{
   try {
     if(!window.VideoEncoder) throw Error('Para exportar MP4 abre la herramienta en Chrome o Edge.')
     let config
-    for(const codec of ['avc1.640033','avc1.4D0033','avc1.420033']) {
-      const candidate={codec,width:RW,height:RH,framerate:fps,bitrate:40e6,avc:{format:'avc'}}
-      if((await VideoEncoder.isConfigSupported(candidate)).supported){ config=candidate;break }
+    // Máxima calidad que acepte el equipo: perfil High y el bitrate más alto disponible.
+    search: for(const bitrate of [80e6,60e6,40e6]) for(const codec of ['avc1.640033','avc1.4D0033','avc1.420033']) {
+      const candidate={codec,width:RW,height:RH,framerate:fps,bitrate,bitrateMode:'variable',latencyMode:'quality',avc:{format:'avc'}}
+      if((await VideoEncoder.isConfigSupported(candidate)).supported){ config=candidate;break search }
     }
     if(!config) throw Error('H.264 no está disponible. Puedes usar GRABAR.')
     const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),
@@ -224,7 +225,7 @@ $('bLoop').onclick=async()=>{
     const a=document.createElement('a'), url=URL.createObjectURL(new Blob([muxer.target.buffer],{type:'video/mp4'}))
     a.href=url;a.download='pradera-'+params.duration+'s.mp4';a.click()
     setTimeout(()=>URL.revokeObjectURL(url),60000)
-    status('MP4 listo · '+total+' cuadros · 1080×1440')
+    status('MP4 listo · '+total+' cuadros · 1080×1440 · '+Math.round(config.bitrate/1e6)+' Mbps')
   } catch(e) { status(e.message) }
   finally {
     if(encoder && encoder.state!=='closed') encoder.close()

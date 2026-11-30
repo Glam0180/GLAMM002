@@ -7,7 +7,7 @@ export const defaults={style:1,world:0,
   tickerOffset:0,tickerSpeed:1,echoes:2,echoGap:4,echoFade:.34,sparkles:8,sparkleSize:1,
   beats:6,disco:.78,density:.78,size:1.3,wind:.45,noise:.75,
   ridgeHeight:1,ridgeCount:5,ridgeWidth:.96,ridgeHue:-85,ridgeLight:-32,
-  saturation:1,curve:0,brightness:1,
+  saturation:1,curve:0,brightness:1,grain:0,
   clouds:.95,sunRise:.14,sunSize:1.16,sunX:0,meteors:5,meteorLength:1,hue:188}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
 function rng(seed){
@@ -701,12 +701,11 @@ function renderScene(ctx,phase,p){
     ctx.restore()
   }
   ctx.restore()
-  if(poster){
-    // Grano de impresión que cambia por cuadro y se repite igual en cada vuelta del loop.
-    const n=Math.floor(phase*p.duration*30), ox=(n*37)%128, oy=(n*53)%128
+  if(poster && p.grain>0){
+    // Grano de impresión opcional y fijo (no cambia por cuadro): el ruido animado arruina la compresión del MP4.
     ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
-    ctx.globalCompositeOperation='overlay';ctx.translate(-ox,-oy)
-    ctx.fillStyle=pattern(ctx,art,'grainTex');ctx.fillRect(ox,oy,W,H)
+    ctx.globalCompositeOperation='overlay';ctx.globalAlpha=p.grain
+    ctx.fillStyle=pattern(ctx,art,'grainTex');ctx.fillRect(0,0,W,H)
     ctx.restore()
   }
 }
