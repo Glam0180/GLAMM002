@@ -36,12 +36,13 @@ const groups = [
     ['spins','Vueltas por loop',-2,2,1]]],
   ['Ticker · POR AMARTE', [
     ['tickerSize','Tamaño de letra',64,300,1],['tickerY','Altura en el cielo (%)',12,100,1],
-    ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',-4,4,1],
+    ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerHeight','Alto de letra (×)',.5,3,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
+    ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
     ['echoFade','Opacidad de ecos',0,1,.01]]],
-  ['Campo', [['beats','Ciclos de color por loop',0,6,1],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
+  ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Paleta · tono base (°)',0,359,1]]]
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
 ]
 const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)
 const fovFromFocal=mm=>2*Math.atan(18/mm)*180/Math.PI
@@ -85,8 +86,9 @@ for (const [section,controls] of groups) {
       output.value=input.value+(key==='focalMM' ? ' mm' : '')
       input.style.setProperty('--val',(settings[key]-min)/(max-min)*100+'%')
       if(key==='hue') {
-        const {blue,rose,gold}=palette(settings.hue)
-        const stops=[blue,rose,gold].flatMap((color,i)=>[
+        const {sky,ground,flowers}=palette(settings.hue)
+        const tones=[sky,ground,flowers].map(h=>'hsl('+h+' 78% 56%)')
+        const stops=tones.flatMap((color,i)=>[
           color+' '+(i*100/3)+'%', color+' '+((i+1)*100/3)+'%'
         ])
         output.style.borderImage='linear-gradient(90deg,'+stops.join(',')+') 1'
