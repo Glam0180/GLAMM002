@@ -10,6 +10,12 @@ export const defaults={style:1,world:0,
   saturation:1,curve:0,brightness:1,grain:0,horizonGlow:.6,
   clouds:.95,sunRise:.14,sunSize:1.16,sunX:0,meteors:5,meteorLength:1,hue:188}
 const TAU=Math.PI*2, W=1080, H=1440, DEPTH=36
+// Resolución del lienzo destino respecto a 1080×1440 (2 al exportar con supersampling).
+let RES=1
+// Las capas rasterizadas (letras, nubes, cielo curvo) se pintan como mínimo al doble
+// para que al rotar/curvar/remuestrear no se pixelen.
+const spriteRes=()=>Math.max(2,Math.ceil(RES))
+const crisp=g=>{g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';return g}
 function rng(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 }
@@ -214,7 +220,8 @@ function pattern(ctx,art,key){
 // Nubes ASCII en tres tamaños de carácter. Cada capa es una tira que se repite cada 960 px
 // y avanza un número entero de tiras por loop, así el video empata sin salto.
 function cloudLayer(seed,font,cellW,cellH,height,count,size){
-  const c=surface(960,height),g=c.getContext('2d'),r=rng(seed)
+  const c=surface(960*2,height*2),g=c.getContext('2d'),r=rng(seed)
+  g.scale(2,2)
   g.font='bold '+font+'px monospace'
   const puffs=Array.from({length:count},()=>[r(),.25+r()*.5,size*(.6+r()*.8),size*(.35+r()*.4)*960/height])
   for(let y=cellH;y<height;y+=cellH)for(let x=0;x<960;x+=cellW){
@@ -314,7 +321,7 @@ function blockColors(hue,world=0){
 const blockText='POR AMARTE'
 let blockCache={}
 function blockSprite(p){
-  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world,p.tickerArch].join()
+  const R=spriteRes(), key=[p.tickerSize,p.tickerWeight,p.hue,p.world,p.tickerArch,R].join()
   if(blockCache.key===key)return blockCache
   const size=p.tickerSize, c=blockColors(p.hue,p.world), weight=size*p.tickerWeight/100
   const probe=surface(1,1).getContext('2d');probe.font=size+'px Anton'
@@ -324,8 +331,10 @@ function blockSprite(p){
   const radius=p.tickerArch>.01 ? total/(p.tickerArch*2.2) : Infinity
   const halfAngle=total/2/radius, drop=isFinite(radius) ? radius*(1-Math.cos(halfAngle)) : 0
   const pad=Math.ceil(size*.3+depth+line)
-  const sprite=surface(Math.ceil(total+pad*2+depth),Math.ceil(ascent+drop+pad*2+depth))
-  const g=sprite.getContext('2d'), cx=sprite.width/2-depth/2, baseY=pad+ascent
+  const lw=Math.ceil(total+pad*2+depth), lh=Math.ceil(ascent+drop+pad*2+depth)
+  const sprite=surface(lw*R,lh*R)
+  const g=crisp(sprite.getContext('2d')), cx=lw/2-depth/2, baseY=pad+ascent
+  g.scale(R,R)
   g.font=size+'px Anton';g.textAlign='center';g.lineJoin='round'
   const face=g.createLinearGradient(0,-ascent,0,0)
   face.addColorStop(0,c.top);face.addColorStop(.55,c.mid);face.addColorStop(1,c.bottom)
@@ -344,32 +353,34 @@ function blockSprite(p){
   })
   each(ch=>{g.lineWidth=line*2;g.strokeStyle=c.line;g.strokeText(ch,0,0)})
   each(ch=>{g.fillStyle=face;g.fillText(ch,0,0)})
-  blockCache={key,sprite,warped:sprite,amp:0,originX:cx-total/2,baseline:baseY,width:total,ascent:ascent+drop*.6}
+  blockCache={key,sprite,warped:sprite,amp:0,res:R,lw,lh,originX:cx-total/2,baseline:baseY,width:total,ascent:ascent+drop*.6}
   return blockCache
 }
 let scriptCache={}
 function scriptSprite(p){
   const family=p.tickerFont===3 ? 'Autography' : 'Yellowtail'
-  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world,family].join()
+  const R=spriteRes(), key=[p.tickerSize,p.tickerWeight,p.hue,p.world,family,R].join()
   if(scriptCache.key===key)return scriptCache
   const size=p.tickerSize, c=scriptColors(p.hue,p.world), weight=size*p.tickerWeight/100
   const probe=surface(1,1).getContext('2d');probe.font=size+'px '+family
   const m=probe.measureText(scriptText), pad=Math.ceil(size*.42+weight)
   const ascent=Math.ceil(m.actualBoundingBoxAscent), descent=Math.ceil(m.actualBoundingBoxDescent)
-  const sprite=surface(Math.ceil(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)+pad*2,ascent+descent+pad*2)
-  const g=sprite.getContext('2d'), x=pad+m.actualBoundingBoxLeft, y=pad+ascent
+  const lw=Math.ceil(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)+pad*2, lh=ascent+descent+pad*2
+  const sprite=surface(lw*R,lh*R)
+  const g=crisp(sprite.getContext('2d')), x=pad+m.actualBoundingBoxLeft, y=pad+ascent
+  g.scale(R,R)
   g.font=size+'px '+family;g.lineJoin='round'
   // Halo amarillo difuso en dos pasadas, luego el filo amarillo, el borde vino y la tinta roja.
   g.shadowColor=c.glow;g.fillStyle=c.rim
-  g.shadowBlur=size*.3;g.fillText(scriptText,x,y);g.fillText(scriptText,x,y)
-  g.shadowBlur=size*.1;g.lineWidth=size*.05+weight;g.strokeStyle=c.rim;g.strokeText(scriptText,x,y)
+  g.shadowBlur=size*.3*R;g.fillText(scriptText,x,y);g.fillText(scriptText,x,y)
+  g.shadowBlur=size*.1*R;g.lineWidth=size*.05+weight;g.strokeStyle=c.rim;g.strokeText(scriptText,x,y)
   g.shadowBlur=0
   g.lineWidth=size*.07+weight;g.strokeStyle=c.rim;g.strokeText(scriptText,x,y)
   g.lineWidth=size*.03+weight;g.strokeStyle=c.wine;g.strokeText(scriptText,x,y)
   if(weight>0){g.lineWidth=weight;g.strokeStyle=c.red;g.strokeText(scriptText,x,y)}
   g.fillStyle=c.red;g.fillText(scriptText,x,y)
   const amp=Math.ceil(size*.07)
-  scriptCache={key,sprite,warped:surface(sprite.width,sprite.height+amp*2),amp,
+  scriptCache={key,sprite,warped:surface(lw*R,(lh+amp*2)*R),amp,res:R,lw,lh,
     originX:x,baseline:y+amp,width:m.width,ascent,colors:c}
   return scriptCache
 }
@@ -396,15 +407,17 @@ const sparkSeeds=(()=>{const r=rng(777);return Array.from({length:32},()=>({
 function drawScriptTicker(ctx,phase,p,left,right,horizon){
   const art=p.tickerFont===2 ? blockSprite(p) : scriptSprite(p), size=p.tickerSize
   // La línea base ondula en el sitio: el loop vuelve exacto porque la onda da ciclos enteros.
-  const wg=art.warped.getContext('2d'), sw=art.sprite.width, step=8
-  if(art.amp)wg.clearRect(0,0,sw,art.warped.height)
+  // Todo en unidades lógicas; R es la densidad de píxeles real del sprite.
+  const R=art.res, wg=crisp(art.warped.getContext('2d')), sw=art.lw, step=4
+  if(art.amp){wg.setTransform(1,0,0,1,0,0);wg.clearRect(0,0,art.warped.width,art.warped.height)}
   const wave=x=>art.amp*Math.sin(TAU*(x/(size*2.6)-phase*2))
   for(let i=0;art.amp && i<sw;i+=step){
     const n=Math.min(step,sw-i), dy=art.amp+wave(i)
-    wg.setTransform(1,(art.amp+wave(i+n)-dy)/n,0,1,i,dy)
-    wg.drawImage(art.sprite,i,0,n,art.sprite.height,0,0,n+.4,art.sprite.height)
+    wg.setTransform(R,R*(art.amp+wave(i+n)-dy)/n,0,R,i*R,dy*R)
+    wg.drawImage(art.sprite,i*R,0,n*R,art.sprite.height,0,0,n+.25,art.lh)
   }
   wg.setTransform(1,0,0,1,0,0)
+  const ww=art.warped.width/R, wh=art.warped.height/R
   ctx.save()
   ctx.scale(p.tickerWidth,1)
   left/=p.tickerWidth;right/=p.tickerWidth
@@ -417,10 +430,10 @@ function drawScriptTicker(ctx,phase,p,left,right,horizon){
   for(let x=first-spacing;x<right+spacing;x+=spacing){
     for(let k=p.echoes;k>0;k--){
       ctx.globalAlpha=p.echoFade*(1-k/(p.echoes+1))
-      ctx.drawImage(art.warped,x-art.originX-k*p.echoGap,-art.baseline+k*p.echoGap/p.tickerHeight)
+      ctx.drawImage(art.warped,x-art.originX-k*p.echoGap,-art.baseline+k*p.echoGap/p.tickerHeight,ww,wh)
     }
     ctx.globalAlpha=1
-    ctx.drawImage(art.warped,x-art.originX,-art.baseline)
+    ctx.drawImage(art.warped,x-art.originX,-art.baseline,ww,wh)
     // Destellos en un anillo alrededor de la frase; cada uno se prende y se apaga a su ritmo.
     const cx=x+art.width/2, cy=-art.ascent*.42, rx=art.width/2+size*.22, ry=art.ascent*.95
     for(let i=0;i<p.sparkles;i++){
@@ -523,17 +536,20 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
     horizon-H*p.horizon/100*p.tickerY/100-p.tickerSize*p.tickerHeight*1.6-32))
   const bandBottom=Math.ceil(Math.max(horizon+seamNow+32,horizon-H*p.horizon/100*p.tickerY/100+p.tickerSize*p.tickerHeight*.6+p.echoes*p.echoGap+32))
   const width=Math.ceil(right-left),height=bandBottom-bandTop
-  if(skyLayer.width!==width)skyLayer.width=width
-  if(skyLayer.height!==height)skyLayer.height=height
-  const layer=skyLayer.getContext('2d',{alpha:false})
-  layer.setTransform(1,0,0,1,-left,-bandTop)
+  // La franja se rasteriza a la densidad del lienzo destino (2× al exportar) para que
+  // la curvatura y la rotación del horizonte no la remuestreen a baja resolución.
+  const S=Math.max(1,Math.ceil(RES))
+  if(skyLayer.width!==width*S)skyLayer.width=width*S
+  if(skyLayer.height!==height*S)skyLayer.height=height*S
+  const layer=crisp(skyLayer.getContext('2d',{alpha:false}))
+  layer.setTransform(S,0,0,S,-left*S,-bandTop*S)
   paintSky(layer,phase,p,col,left,left+width,bandTop,bandBottom,horizon,panorama)
   ctx.fillStyle=p.style===1 ? posterColors(p.hue,p.world).skyTop : hsl(col.sky+19,63,36);ctx.fillRect(left,top,width,bottom-top)
   // Cada franja sigue la tangente local: los trazos oblicuos siguen siendo continuos.
-  for(let i=0;i<width;i+=16){
-    const n=Math.min(16,width-i),x=left+i,dy=bend(x)
+  for(let i=0;i<width;i+=8){
+    const n=Math.min(8,width-i),x=left+i,dy=bend(x)
     ctx.save();ctx.translate(x,bandTop+dy);ctx.transform(1,(bend(x+n)-dy)/n,0,1,0,0)
-    ctx.drawImage(skyLayer,i,0,n,height,0,0,n+.35,height)
+    ctx.drawImage(skyLayer,i*S,0,n*S,height*S,0,0,n+.35,height)
     ctx.restore()
   }
 }
@@ -608,6 +624,7 @@ export function render(ctx,phase,p){
 }
 function renderScene(ctx,phase,p){
   phase-=Math.floor(phase)
+  RES=ctx.canvas.width/W;crisp(ctx)
   const art=artwork(p), col=art.colors, poster=art.poster
   const beat=phase*p.beats*3
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH

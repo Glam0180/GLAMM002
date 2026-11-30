@@ -25,6 +25,20 @@ const settings = { ...defaults }
 if(hasAutography && settings.tickerFont===1) settings.tickerFont=3
 const canvas = $('poster')
 const context = canvas.getContext('2d', { alpha: false })
+context.imageSmoothingEnabled=true; context.imageSmoothingQuality='high'
+// Exportación con supersampling: cada cuadro se pinta al doble y se reduce a 1080×1440.
+const SS=2
+let hiCanvas=null, hiContext=null
+function renderExportFrame(t,params){
+  if(!hiCanvas){
+    hiCanvas=document.createElement('canvas');hiCanvas.width=RW*SS;hiCanvas.height=RH*SS
+    hiContext=hiCanvas.getContext('2d',{alpha:false})
+  }
+  render(hiContext,t,params)
+  context.save();context.setTransform(1,0,0,1,0,0)
+  context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high'
+  context.drawImage(hiCanvas,0,0,RW,RH);context.restore()
+}
 const groups = [
   ['Lente y proyección', [
     ['focalMM','Distancia focal · equiv. 35 mm',8,140,.1],
@@ -211,7 +225,7 @@ $('bLoop').onclick=async()=>{
     for(let i=0;i<total;i++) {
       if(failure) throw failure
       const t=i/total
-      render(context,t,params)
+      renderExportFrame(t,params)
       const video=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)})
       try { encoder.encode(video,{keyFrame:i%fps===0}) } finally { video.close() }
       if(encoder.encodeQueueSize>6) await encoder.flush()
@@ -225,7 +239,7 @@ $('bLoop').onclick=async()=>{
     const a=document.createElement('a'), url=URL.createObjectURL(new Blob([muxer.target.buffer],{type:'video/mp4'}))
     a.href=url;a.download='pradera-'+params.duration+'s.mp4';a.click()
     setTimeout(()=>URL.revokeObjectURL(url),60000)
-    status('MP4 listo · '+total+' cuadros · 1080×1440 · '+Math.round(config.bitrate/1e6)+' Mbps')
+    status('MP4 listo · '+total+' cuadros · 1080×1440 (render 2×) · '+Math.round(config.bitrate/1e6)+' Mbps')
   } catch(e) { status(e.message) }
   finally {
     if(encoder && encoder.state!=='closed') encoder.close()
