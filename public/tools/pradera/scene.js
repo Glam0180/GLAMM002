@@ -250,33 +250,29 @@ function paintClouds(ctx,phase,p,left,right,horizon,panorama,alpha){
 const meteorSeeds=(()=>{const r=rng(321);return Array.from({length:16},()=>({
   x:.1+r()*.9,y:.05+r()*.45,dir:r()<.5?-1:1,slope:.28+r()*.3,arc:.12+r()*.18,
   cycles:2+Math.floor(r()*3),offset:r(),life:.09+r()*.06,len:.22+r()*.16}))})()
-function paintMeteors(ctx,phase,p,horizon,panorama,inkColor){
+function paintMeteors(ctx,phase,p,left,right,horizon,inkColor){
   const skyTop=horizon-H*p.horizon/100, skyH=H*p.horizon/100
+  // Viajan paralelas al ticker y en su mismo sentido; la rotación y la curva del lente las doblan igual.
+  const dir=Math.sign(p.tickerSpeed)||1
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=inkColor;ctx.globalAlpha=1
   for(let i=0;i<p.meteors;i++){
     const m=meteorSeeds[i], t=(phase*m.cycles+m.offset)%1
     if(t>m.life)continue
-    const u=t/m.life, span=W*m.len*p.meteorLength
-    // Viajan paralelas al ticker y en su mismo sentido; la rotación y la curva del lente las doblan igual.
-    const dir=Math.sign(p.tickerSpeed)||1
-    const at=k=>[W*m.x+panorama*.5+dir*span*(k-.5),skyTop+skyH*m.y]
-    const head=u*1.25, tail=Math.max(0,head-.55)
-    const end=Math.min(1,head)
-    if(end<=tail)continue
-    // La estela se afina hacia atrás: tramos cortos con grosor creciente hasta la punta.
+    // Entran por un borde y salen por el otro: la cola completa queda fuera al empezar y al terminar.
+    const tail=W*m.len*p.meteorLength, u=t/m.life, y=skyTop+skyH*m.y
+    const from=dir>0 ? left : right, to=dir>0 ? right+tail : left-tail
+    const head=from+(to-from)*u
+    // La estela se afina hacia atrás, pero siempre opaca.
     const steps=14
     for(let k=0;k<steps;k++){
-      const a=tail+(end-tail)*k/steps,b=tail+(end-tail)*(k+1)/steps
       ctx.lineWidth=.4+2.2*(k+1)/steps
-      ctx.beginPath();ctx.moveTo(...at(a));ctx.lineTo(...at(b));ctx.stroke()
+      ctx.beginPath();ctx.moveTo(head-dir*tail*(1-k/steps),y);ctx.lineTo(head-dir*tail*(1-(k+1)/steps),y);ctx.stroke()
     }
-    if(head<=1){
-      const [hx,hy]=at(end), r=9+7*Math.sin(Math.PI*u)
-      ctx.lineWidth=1.6;ctx.beginPath()
-      ctx.moveTo(hx-r,hy);ctx.lineTo(hx+r,hy);ctx.moveTo(hx,hy-r);ctx.lineTo(hx,hy+r)
-      ctx.moveTo(hx-r*.4,hy-r*.4);ctx.lineTo(hx+r*.4,hy+r*.4);ctx.moveTo(hx+r*.4,hy-r*.4);ctx.lineTo(hx-r*.4,hy+r*.4)
-      ctx.stroke()
-    }
+    const r=12
+    ctx.lineWidth=1.6;ctx.beginPath()
+    ctx.moveTo(head-r,y);ctx.lineTo(head+r,y);ctx.moveTo(head,y-r);ctx.lineTo(head,y+r)
+    ctx.moveTo(head-r*.4,y-r*.4);ctx.lineTo(head+r*.4,y+r*.4);ctx.moveTo(head+r*.4,y-r*.4);ctx.lineTo(head-r*.4,y+r*.4)
+    ctx.stroke()
   }
   ctx.restore()
 }
@@ -506,7 +502,7 @@ function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
     ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
   }
   paintClouds(ctx,phase,p,left,right,horizon,panorama,p.style===1 ? p.clouds*.8 : p.clouds)
-  paintMeteors(ctx,phase,p,horizon,panorama,p.style===1 ? posterColors(p.hue,p.world).ink : '#0a0a0a')
+  paintMeteors(ctx,phase,p,left,right,horizon,p.style===1 ? posterColors(p.hue,p.world).ink : '#0a0a0a')
   drawTicker(ctx,phase,p,left,right,horizon)
 }
 const skyLayer=surface(1,1)
