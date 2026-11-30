@@ -2,6 +2,10 @@ import { render, defaults, palette, worldFonts } from './scene.js'
 const fonts=[new FontFace('Rilley','url(/fonts/rilley.otf)'),new FontFace('Yellowtail','url(/fonts/yellowtail.woff2)'),new FontFace('Anton','url(/fonts/anton.woff2)')]
 await Promise.all(fonts.map(font=>font.load()))
 fonts.forEach(font=>document.fonts.add(font))
+// Autography es opcional: si el archivo no está, su botón queda desactivado y se usa SCRIPT.
+const autography=new FontFace('Autography','url(/fonts/autography.otf)')
+const hasAutography=await autography.load().then(()=>{document.fonts.add(autography);return true},()=>false)
+const fontForWorld=worldFonts.map(font=>font===1 && hasAutography ? 3 : font)
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -18,6 +22,7 @@ function fitStage(){
   viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
 addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
 const settings = { ...defaults }
+if(hasAutography && settings.tickerFont===1) settings.tickerFont=3
 const canvas = $('poster')
 const context = canvas.getContext('2d', { alpha: false })
 const groups = [
@@ -124,11 +129,12 @@ paintStyle()
 $('sliders').before(styleHead,styleRow)
 // Tipografía del ticker: la de Rilley en mayúsculas o el rotulado script con halo y destellos.
 const fontRow=document.createElement('div')
-fontRow.className='y-btns tres'
-const fontButtons=[['RILLEY',0],['SCRIPT',1],['BLOQUE',2]].map(([label,value])=>{
+fontRow.className='y-btns cuatro'
+const fontButtons=[['RILLEY',0],['SCRIPT',1],['BLOQUE',2],['AUTOGRAPHY',3]].map(([label,value])=>{
   const button=document.createElement('button')
   button.className='cam-btn';button.textContent=label
   button.onclick=()=>{settings.tickerFont=value;paintFont()}
+  if(value===3 && !hasAutography){button.disabled=true;button.title='Falta /fonts/autography.otf'}
   fontRow.append(button)
   return [button,value]
 })
@@ -141,7 +147,7 @@ worldRow.className='y-btns tres mundo'
 const worldButtons=[['BASE',0],['1',1],['2',2]].map(([label,value])=>{
   const button=document.createElement('button')
   button.className='cam-btn';button.textContent=label
-  button.onclick=()=>{settings.world=value;settings.tickerFont=worldFonts[value];paintWorld();paintFont()}
+  button.onclick=()=>{settings.world=value;settings.tickerFont=fontForWorld[value];paintWorld();paintFont()}
   worldRow.append(button)
   return [button,value]
 })

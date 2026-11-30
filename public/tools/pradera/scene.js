@@ -26,7 +26,7 @@ const worlds=[
     peri:[228,100,84],periDark:[232,52,56],yellow:[54,100,62],yellowDark:[42,92,44],pale:[230,100,95],paleDark:[232,52,56],
     stem:[228,100,84],center:[54,100,62],center2:[4,100,52],title:[54,100,62],
     green:[102,76,40],lime:[78,92,52],grassLight:[54,100,62],leaf:[112,70,27],deep:[108,82,8],
-    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,
+    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,mountLight:[162,58,76],mountDark:[146,48,32],
     script:{red:[4,80,50],wine:[358,85,30],rim:[50,100,60],glow:[52,100,62],core:[56,100,90],
       spark:[4,80,50],sparkEdge:[358,85,30],sparkGlow:[52,100,62]},
     block:{top:[54,100,64],mid:[40,100,56],bottom:[28,100,52],side:[0,0,6],line:[0,0,2]}},
@@ -35,7 +35,7 @@ const worlds=[
     peri:[47,97,56],periDark:[32,92,38],yellow:[312,78,68],yellowDark:[305,58,42],pale:[214,86,70],paleDark:[226,62,44],
     stem:[142,62,32],center:[22,62,26],center2:[172,70,36],title:[48,98,58],
     green:[36,96,52],lime:[46,98,58],grassLight:[312,78,68],leaf:[18,68,34],deep:[30,92,40],
-    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,
+    ink:[0,0,2],facet:[0,0,2],facetAlpha:.86,eye:false,font:1,mountLight:[40,96,70],mountDark:[18,78,40],
     script:{red:[312,76,62],wine:[300,62,26],rim:[50,100,62],glow:[48,100,60],core:[52,100,90],
       spark:[312,76,62],sparkEdge:[300,62,26],sparkGlow:[48,100,60]},
     block:{top:[48,98,60],mid:[36,98,56],bottom:[52,100,85],side:[305,60,32],line:[0,0,2]}},
@@ -46,7 +46,7 @@ const worlds=[
     peri:[352,82,76],periDark:[352,64,46],yellow:[8,86,74],yellowDark:[356,62,42],pale:[38,60,93],paleDark:[205,50,42],
     stem:[180,45,26],center:[205,72,52],center2:[205,72,52],title:[356,78,54],
     green:[80,30,60],lime:[68,40,71],grassLight:[52,50,84],leaf:[150,28,42],deep:[92,24,50],
-    ink:[200,48,16],facet:[186,40,30],facetAlpha:.72,eye:true,font:2,
+    ink:[200,48,16],facet:[186,40,30],facetAlpha:.72,eye:true,font:2,mountLight:[168,42,76],mountDark:[184,40,32],
     script:{red:[356,80,52],wine:[350,72,28],rim:[40,100,66],glow:[34,100,64],core:[46,100,90],
       spark:[228,40,90],sparkEdge:[222,30,48],sparkGlow:[40,70,86]},
     block:{top:[356,80,52],mid:[16,92,58],bottom:[40,85,84],side:[350,70,30],line:[200,48,16]}}
@@ -293,15 +293,16 @@ function blockSprite(p){
 }
 let scriptCache={}
 function scriptSprite(p){
-  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world].join()
+  const family=p.tickerFont===3 ? 'Autography' : 'Yellowtail'
+  const key=[p.tickerSize,p.tickerWeight,p.hue,p.world,family].join()
   if(scriptCache.key===key)return scriptCache
   const size=p.tickerSize, c=scriptColors(p.hue,p.world), weight=size*p.tickerWeight/100
-  const probe=surface(1,1).getContext('2d');probe.font=size+'px Yellowtail'
+  const probe=surface(1,1).getContext('2d');probe.font=size+'px '+family
   const m=probe.measureText(scriptText), pad=Math.ceil(size*.42+weight)
   const ascent=Math.ceil(m.actualBoundingBoxAscent), descent=Math.ceil(m.actualBoundingBoxDescent)
   const sprite=surface(Math.ceil(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)+pad*2,ascent+descent+pad*2)
   const g=sprite.getContext('2d'), x=pad+m.actualBoundingBoxLeft, y=pad+ascent
-  g.font=size+'px Yellowtail';g.lineJoin='round'
+  g.font=size+'px '+family;g.lineJoin='round'
   // Halo amarillo difuso en dos pasadas, luego el filo amarillo, el borde vino y la tinta roja.
   g.shadowColor=c.glow;g.fillStyle=c.rim
   g.shadowBlur=size*.3;g.fillText(scriptText,x,y);g.fillText(scriptText,x,y)
@@ -472,52 +473,31 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
     ctx.restore()
   }
 }
-// Cordilleras en orden estricto: una fila de triángulos idénticos, a distancia fija y alineados.
-// Las tres capas comparten picos y velocidad; solo cambia la altura, como chevrones en eco.
-const sierras=[
-  {base:0,count:10,rise:64,haze:.5},
-  {base:0,count:10,rise:44,haze:.28},
-  {base:0,count:10,rise:24,haze:.08}
-]
-const period=1600
-const peaks=sierras.map(({count,rise,base})=>Array.from({length:count},(_,i)=>(
-  {valley:i/count, peak:(i+.5)/count, height:base+rise, low:base})))
+// Cordillera plana de dos tonos: picos iguales a distancia fija unidos por una loma baja.
+// Cara iluminada clara y cara en sombra oscura, sin textura ni contorno, como un recorte de papel.
+const period=1600, ridgeCount=6
+const ridgeSlot=[[0,10],[.16,16],[.5,1],[.84,16]] // [posición en el tramo, altura: 1 = pico]
 // Línea donde termina el campo de flores; la cordillera y el sol se apoyan en ella.
 let seamNow=0
-function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art,scale=1){
-  for(const [layer,{haze,count}] of sierras.entries()){
-    const offset=panorama*.86
-    const first=Math.floor((left-offset)/period)-1,last=Math.ceil((right-offset)/period)
-    const ridge=new Path2D(),faces=[]
-    const at=(tile,u,h)=>{const x=(tile+u)*period+offset;return [x,horizon+seamNow+bend(x)-h*scale]}
-    ridge.moveTo(at(first,0,0)[0],bottom)
-    for(let tile=first;tile<=last;tile++)for(const [i,t] of peaks[layer].entries()){
-      const v=at(tile,t.valley,t.low),top=at(tile,t.peak,t.height)
-      const next=peaks[layer][(i+1)%count], v2=at(tile+(i+1===count?1:0),next.valley,next.low)
-      ridge.lineTo(...v);ridge.lineTo(...top)
-      // Faceta en sombra: triángulo recto entre el pico, el valle siguiente y la plomada del pico.
-      faces.push([top,v2,[top[0],Math.max(v[1],v2[1])]])
-    }
-    const end=at(last+1,0,peaks[layer][0].low)
-    ridge.lineTo(...end);ridge.lineTo(end[0],bottom);ridge.closePath()
-    const facePath=new Path2D()
-    for(const f of faces){facePath.moveTo(...f[0]);for(const pt of f.slice(1))facePath.lineTo(...pt);facePath.closePath()}
-    ctx.save();ctx.clip(ridge)
-    if(art.poster){
-      ctx.fillStyle=pattern(ctx,art,'grassTex');ctx.fill(ridge)
-      ctx.globalAlpha=.18*haze;ctx.fillStyle=art.pc.skyLow;ctx.fill(ridge)
-      ctx.globalAlpha=art.pc.facetAlpha;ctx.fillStyle=art.pc.facet;ctx.fill(facePath)
-    }else{
-      const tone=col.ground+120*haze
-      const wash=ctx.createLinearGradient(0,horizon-150,0,horizon+48)
-      wash.addColorStop(0,hsl(tone,38-13*haze,35+49*haze))
-      wash.addColorStop(1,hsl(tone-6,42-16*haze,50+37*haze))
-      ctx.fillStyle=wash;ctx.fill(ridge)
-      ctx.globalAlpha=.22;ctx.fillStyle=hsl(tone+10,45,22);ctx.fill(facePath)
-    }
-    ctx.restore()
-    if(art.poster){ctx.lineWidth=2.5;ctx.lineJoin='miter';ctx.strokeStyle=art.pc.ink;ctx.stroke(ridge)}
+function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art,scale=1,p){
+  const offset=panorama*.86, slot=period/ridgeCount, rise=96*scale
+  const first=Math.floor((left-offset)/slot)-1,last=Math.ceil((right-offset)/slot)+1
+  const at=(u,h)=>{const x=u*slot+offset;return [x,horizon+seamNow+bend(x)-h]}
+  const ridge=new Path2D(),shade=new Path2D()
+  ridge.moveTo(...at(first,-2))
+  for(let k=first;k<=last;k++){
+    for(const [u,h] of ridgeSlot)ridge.lineTo(...at(k+u,h===1 ? rise : h*scale))
+    const top=at(k+.5,rise),foot=at(k+.84,16*scale)
+    shade.moveTo(...top);shade.lineTo(...foot);shade.lineTo(top[0],foot[1]);shade.closePath()
   }
+  ridge.lineTo(...at(last+1,10*scale))
+  // Se cierra siguiendo la línea donde terminan las flores, para no tapar el pasto.
+  for(let u=last+1;u>=first;u-=.125)ridge.lineTo(...at(u,-2))
+  ridge.closePath()
+  const light=art.poster ? art.pc.mountLight : hsl(col.ground+64,48,80)
+  const dark=art.poster ? art.pc.mountDark : hsl(col.ground+48,40,36)
+  ctx.fillStyle=light;ctx.fill(ridge)
+  ctx.save();ctx.clip(ridge);ctx.fillStyle=dark;ctx.fill(shade);ctx.restore()
 }
 const turf=(()=>{const r=rng(4040);return Array.from({length:5200},(_,i)=>({x:(r()-.5)*47,z:r()*DEPTH,v:i%6,s:.7+.7*r()}))
   .sort((a,b)=>a.z-b.z)})()
