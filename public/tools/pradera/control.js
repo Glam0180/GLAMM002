@@ -106,6 +106,20 @@ for (const [section,controls] of groups) {
     $('sliders').append(row)
   }
 }
+const styleHead=document.createElement('div')
+styleHead.className='y-sec';styleHead.textContent='Estética'
+const styleRow=document.createElement('div')
+styleRow.className='y-btns'
+const styleButtons=[['CLÁSICO',0],['AFICHE',1]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.style=value;paintStyle()}
+  styleRow.append(button)
+  return [button,value]
+})
+function paintStyle(){for(const [button,value] of styleButtons)button.setAttribute('aria-pressed',String(settings.style===value))}
+paintStyle()
+$('sliders').before(styleHead,styleRow)
 const resetCamera=document.createElement('button')
 resetCamera.className='cam-btn'
 resetCamera.textContent='RESTABLECER CÁMARA'

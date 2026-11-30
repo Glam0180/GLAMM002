@@ -1,4 +1,4 @@
-export const defaults={duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
+export const defaults={style:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
   spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
@@ -17,6 +17,73 @@ const field=Array.from({length:4800},(_,i)=>({
 const hsl=(h,s,l)=>'hsl('+h+' '+s+'% '+l+'%)'
 export function palette(hue){
   return {sky:hue,ground:(hue+240)%360,flowers:(hue+120)%360}
+}
+// Estética AFICHE: tintas planas de serigrafía, rotadas desde el azul cobalto base.
+function posterColors(hue){
+  const rot=hue-218, P=(h,s,l)=>hsl(h+rot,s,l)
+  return {skyTop:P(234,92,36),sky:P(229,90,50),skyLow:P(222,96,58),sun:P(4,100,52),
+    peri:P(228,100,84),periDark:P(232,52,56),pale:P(230,100,95),yellow:P(54,100,62),yellowDark:P(42,92,44),
+    green:P(102,76,40),lime:P(78,92,52),leaf:P(112,70,27),deep:P(108,82,8)}
+}
+const ink='#050505'
+function speckles(w,h,count,colors,base,seed,shape){
+  const c=surface(w,h),g=c.getContext('2d'),r=rng(seed)
+  if(base){g.fillStyle=base;g.fillRect(0,0,w,h)}
+  for(let i=0;i<count;i++){
+    let x=r()*w,y=r()*h
+    if(shape){const a=r()*TAU,d=Math.sqrt(r());x=w/2+Math.cos(a)*d*w*.48;y=h/2+Math.sin(a)*d*h*.44}
+    const v=r(),s=1.4+r()*2.6
+    g.fillStyle=colors.find(([limit])=>v<limit)[1]
+    g.fillRect(x,y,s,s*(.7+r()*.6))
+  }
+  return c
+}
+function posterTextures(col){
+  const mix=[[.36,col.green],[.64,col.lime],[.78,col.yellow],[.9,col.leaf],[1,ink]]
+  const grass=speckles(192,192,5200,mix,col.deep,61)
+  const tufts=Array.from({length:6},(_,i)=>speckles(72,22,80,
+    [[.42,col.lime],[.72,col.yellow],[.93,col.green],[1,col.peri]],null,140+i,true))
+  const grain=surface(128,128),g=grain.getContext('2d'),data=g.createImageData(128,128),r=rng(5)
+  for(let i=0;i<data.data.length;i+=4){const v=r()*255;data.data.set([v,v,v,46],i)}
+  g.putImageData(data,0,0)
+  return {grassTex:grass,tufts,grainTex:grain}
+}
+// Contorno negro de grosor constante alrededor de cualquier silueta.
+function outlined(c,w){
+  const o=surface(c.width,c.height),g=o.getContext('2d'),black=surface(c.width,c.height),b=black.getContext('2d')
+  b.drawImage(c,0,0);b.globalCompositeOperation='source-in';b.fillStyle=ink;b.fillRect(0,0,c.width,c.height)
+  for(let k=0;k<16;k++)g.drawImage(black,Math.cos(k*TAU/16)*w,Math.sin(k*TAU/16)*w)
+  g.drawImage(c,0,0);return o
+}
+function heart(g,s,fill,vein){
+  g.beginPath();g.moveTo(0,0)
+  g.bezierCurveTo(-s*.16,-s*.26,-s*.64,-s*.42,-s*.56,-s*.78)
+  g.bezierCurveTo(-s*.48,-s*1.06,-s*.12,-s*1.08,0,-s*.82)
+  g.bezierCurveTo(s*.12,-s*1.08,s*.48,-s*1.06,s*.56,-s*.78)
+  g.bezierCurveTo(s*.64,-s*.42,s*.16,-s*.26,0,0)
+  g.closePath();g.fillStyle=fill;g.fill()
+  g.beginPath();g.moveTo(0,-s*.08);g.lineTo(0,-s*.74);g.lineWidth=2.2;g.strokeStyle=vein;g.stroke()
+}
+// Tréboles y margaritas planas como los del afiche: tinta pervinca, amarilla o blanca.
+function posterFlower(index,group,col){
+  const c=surface(184,236),g=c.getContext('2d'),r=rng(900+index)
+  const tone=[col.peri,col.yellow,col.pale][group], vein=[col.periDark,col.yellowDark,col.periDark][group]
+  const x=77+(r()-.5)*34,y=62+r()*14
+  g.beginPath();g.moveTo(89,222);g.quadraticCurveTo(95+(r()-.5)*20,150,x,y)
+  g.lineWidth=5;g.strokeStyle=ink;g.stroke();g.lineWidth=2.6;g.strokeStyle=col.peri;g.stroke()
+  g.translate(x,y);g.rotate((r()-.5)*.9);g.scale(1,.8+r()*.2)
+  if(index%3===0){
+    for(let k=0;k<4;k++){g.save();g.rotate(Math.PI/4+k*Math.PI/2);heart(g,37,tone,vein);g.restore()}
+  }else if(index%3===1){
+    for(let k=0;k<3;k++){g.save();g.rotate(k*TAU/3);heart(g,40,tone,vein);g.restore()}
+  }else{
+    for(let k=0;k<12;k++){
+      g.save();g.rotate(k*TAU/12);g.beginPath();g.ellipse(25,0,21,7.5,0,0,TAU)
+      g.fillStyle=tone;g.fill();g.lineWidth=1.6;g.strokeStyle=vein;g.stroke();g.restore()
+    }
+    ellipse(g,0,0,13,13,0,group===1?col.sun:col.yellow)
+  }
+  return outlined(c,3.2)
 }
 function ellipse(c,x,y,rx,ry,rotation,fill){
   c.beginPath();c.ellipse(x,y,rx,ry,rotation,0,TAU);c.fillStyle=fill;c.fill()
@@ -80,6 +147,16 @@ function groundShadow(hue,noise){
   for(let i=0;i<650;i++){const a=r()*TAU,rad=r()*64;g.fillRect(Math.cos(a)*rad,Math.sin(a)*rad,1.8,2)}
   return c
 }
+function posterShadow(){
+  const c=surface(160,48),g=c.getContext('2d')
+  ellipse(g,82,25,72,17,0,'rgba(5,5,5,.88)');return c
+}
+// Los CanvasPattern se crean por contexto para que la exportación y la vista compartan textura.
+function pattern(ctx,art,key){
+  let byCtx=art.patterns.get(ctx)
+  if(!byCtx)art.patterns.set(ctx,byCtx={})
+  return byCtx[key]||(byCtx[key]=ctx.createPattern(art[key],'repeat'))
+}
 function clouds(){
   const c=surface(960,340),g=c.getContext('2d'),r=rng(99)
   g.font='bold 13px monospace'
@@ -100,11 +177,14 @@ function clouds(){
 const skyPrint=clouds()
 let cached={}
 function artwork(p){
-  if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist){
-    const colors=palette(p.hue)
-    cached={colors,hue:p.hue,noise:p.noise,
-      flowers:Array.from({length:36},(_,i)=>flower(i%12,Math.floor(i/12),colors.flowers)),
-      shadow:groundShadow(colors.ground,p.noise)}
+  const poster=p.style===1
+  if(p.hue!==cached.hue || p.noise!==cached.noise || p.mist!==cached.mist || poster!==cached.poster){
+    const colors=palette(p.hue), pc=posterColors(p.hue)
+    cached={colors,pc,poster,hue:p.hue,noise:p.noise,patterns:new WeakMap(),
+      flowers:Array.from({length:36},(_,i)=>poster ? posterFlower(i%12,Math.floor(i/12),pc)
+        : flower(i%12,Math.floor(i/12),colors.flowers)),
+      shadow:poster ? posterShadow() : groundShadow(colors.ground,p.noise)}
+    if(poster)Object.assign(cached,posterTextures(pc))
     cached.mist=p.mist
     cached.distant=cached.flowers.map(sprite=>{
       const c=surface(sprite.width,sprite.height),g=c.getContext('2d')
@@ -122,7 +202,7 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   const text='POR AMARTE',metrics=ctx.measureText(text)
   ctx.scale(p.tickerWidth,1)
   left/=p.tickerWidth;right/=p.tickerWidth
-  const outline=Math.max(1,p.tickerSize*.009), weight=p.tickerSize*p.tickerWeight/100
+  let outline=Math.max(1,p.tickerSize*.009); const weight=p.tickerSize*p.tickerWeight/100
   const spacing=metrics.width+weight+p.tickerSize*.72
   const origin=70/p.tickerWidth+spacing*(p.tickerOffset/100+phase*p.tickerSpeed)
   const first=origin+Math.floor((left-origin)/spacing)*spacing
@@ -130,9 +210,12 @@ function drawTicker(ctx,phase,p,left,right,horizon){
   ctx.translate(0,y)
   ctx.scale(1,p.tickerHeight)
   const top=-metrics.actualBoundingBoxAscent
-  const warm=hsl(p.hue+128,65,44), shadow=hsl(p.hue+110,63,22)
-  const ink=ctx.createLinearGradient(0,top,0,0)
-  ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+122,62,33));ink.addColorStop(1,shadow)
+  const poster=p.style===1, pc=poster && posterColors(p.hue)
+  const warm=hsl(p.hue+128,65,44), shadow=poster ? '#050505' : hsl(p.hue+110,63,22)
+  let ink=pc ? pc.yellow : ctx.createLinearGradient(0,top,0,0)
+  if(!pc){ink.addColorStop(0,warm);ink.addColorStop(.7,hsl(p.hue+122,62,33));ink.addColorStop(1,shadow)}
+  // En el afiche el titular va en amarillo con contorno negro grueso, como la caja del cartel.
+  if(poster)outline*=2.6
   ctx.lineJoin='round'
   for(let x=first-spacing;x<right+spacing;x+=spacing){
     ctx.lineWidth=outline+weight;ctx.strokeStyle=shadow
@@ -148,10 +231,21 @@ function drawTicker(ctx,phase,p,left,right,horizon){
 }
 function paintSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama){
   const sky=ctx.createLinearGradient(0,horizon-H*p.horizon/100,0,horizon+15)
-  sky.addColorStop(0,hsl(col.sky+19,63,36));sky.addColorStop(.43,hsl(col.sky,65,55))
-  sky.addColorStop(.72,hsl(col.sky-5,56,68));sky.addColorStop(.89,hsl(col.sky-16,52,80));sky.addColorStop(1,hsl(col.sky-23,61,90))
-  ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
-  ctx.globalAlpha=p.clouds
+  if(p.style===1){
+    // Cobalto casi plano y un sol rojo de contorno negro que asoma detrás de las lomas.
+    const pc=posterColors(p.hue)
+    sky.addColorStop(0,pc.skyTop);sky.addColorStop(.35,pc.sky);sky.addColorStop(1,pc.skyLow)
+    ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
+    const sunR=H*.1,sunX=W*.52+panorama*.8,sunY=horizon-H*p.horizon/100*.16
+    ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,TAU);ctx.fillStyle=pc.sun;ctx.fill()
+    ctx.lineWidth=6;ctx.strokeStyle=ink;ctx.stroke()
+    ctx.globalAlpha=p.clouds*.45
+  }else{
+    sky.addColorStop(0,hsl(col.sky+19,63,36));sky.addColorStop(.43,hsl(col.sky,65,55))
+    sky.addColorStop(.72,hsl(col.sky-5,56,68));sky.addColorStop(.89,hsl(col.sky-16,52,80));sky.addColorStop(1,hsl(col.sky-23,61,90))
+    ctx.fillStyle=sky;ctx.fillRect(left,top,right-left,bottom-top)
+    ctx.globalAlpha=p.clouds
+  }
   for(let x=left+(phase*960+panorama-left)%960-960;x<right;x+=960)
     ctx.drawImage(skyPrint,x,horizon-H*p.horizon/100+15,960,H*p.horizon/100*.9)
   ctx.globalAlpha=1
@@ -173,7 +267,7 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
   const layer=skyLayer.getContext('2d',{alpha:false})
   layer.setTransform(1,0,0,1,-left,-bandTop)
   paintSky(layer,phase,p,col,left,left+width,bandTop,bandBottom,horizon,panorama)
-  ctx.fillStyle=hsl(col.sky+19,63,36);ctx.fillRect(left,top,width,bottom-top)
+  ctx.fillStyle=p.style===1 ? posterColors(p.hue).skyTop : hsl(col.sky+19,63,36);ctx.fillRect(left,top,width,bottom-top)
   // Cada franja sigue la tangente local: los trazos oblicuos siguen siendo continuos.
   for(let i=0;i<width;i+=16){
     const n=Math.min(16,width-i),x=left+i,dy=bend(x)
@@ -200,27 +294,39 @@ const contours=sierras.map(({base,peaks},layer)=>Array.from({length:256},(_,i)=>
   }
   return h+2.5*Math.sin(TAU*(5*u+layer)) + 1.3*Math.sin(TAU*(13*u+.31*layer))
 }))
-function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col){
+function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art){
   const dx=period/256
   for(const [layer,{haze}] of sierras.entries()){
     const offset=panorama*(.84+.05*layer)
     const start=Math.floor((left-offset)/dx),end=Math.ceil((right-offset)/dx)
+    const ridge=new Path2D();ridge.moveTo(start*dx+offset,bottom)
+    for(let i=start;i<=end;i++){
+      const x=i*dx+offset
+      ridge.lineTo(x,horizon+bend(x)-contours[layer][(i%256+256)%256])
+    }
+    ridge.lineTo(end*dx+offset,bottom);ridge.closePath()
+    if(art.poster){
+      // Silueta negra y pasto desplazado dentro de ella: queda una sombra dura en las laderas.
+      ctx.fillStyle=ink;ctx.fill(ridge)
+      ctx.save();ctx.clip(ridge);ctx.translate(30,10)
+      ctx.fillStyle=pattern(ctx,art,'grassTex');ctx.fill(ridge)
+      ctx.globalAlpha=.18*haze;ctx.fillStyle=art.pc.skyLow;ctx.fill(ridge)
+      ctx.restore()
+      ctx.lineWidth=2.5;ctx.strokeStyle=ink;ctx.stroke(ridge)
+      continue
+    }
     const tone=col.ground+120*haze
     const wash=ctx.createLinearGradient(0,horizon-138,0,horizon+48)
     wash.addColorStop(0,hsl(tone,38-13*haze,35+49*haze))
     wash.addColorStop(1,hsl(tone-6,42-16*haze,50+37*haze))
-    ctx.beginPath();ctx.moveTo(start*dx+offset,bottom)
-    for(let i=start;i<=end;i++){
-      const x=i*dx+offset
-      ctx.lineTo(x,horizon+bend(x)-contours[layer][(i%256+256)%256])
-    }
-    ctx.lineTo(end*dx+offset,bottom);ctx.closePath()
-    ctx.fillStyle=wash;ctx.fill()
+    ctx.fillStyle=wash;ctx.fill(ridge)
   }
 }
+const turf=(()=>{const r=rng(4040);return Array.from({length:5200},(_,i)=>({x:(r()-.5)*47,z:r()*DEPTH,v:i%6,s:.7+.7*r()}))
+  .sort((a,b)=>a.z-b.z)})()
 export function render(ctx,phase,p){
   phase-=Math.floor(phase)
-  const art=artwork(p), col=art.colors
+  const art=artwork(p), col=art.colors, poster=art.poster
   const beat=phase*p.beats*3
   const rad=Math.PI/180, travel=phase*p.laps*DEPTH%DEPTH
   const focal=(W/2)/Math.tan(p.fov*rad/2)
@@ -235,18 +341,54 @@ export function render(ctx,phase,p){
   ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.scale(1/p.squeeze,1);ctx.translate(-W/2,-H/2)
   const panorama=-focal*yaw
   const bend=x=>p.lens*87*((x-W/2)/(W/2))**2
+  // Proyección compartida por flores y matas de pasto.
+  function project(worldX,depth){
+    const side=worldX-lateral
+    const forward=depth*Math.cos(yaw)+side*Math.sin(yaw)
+    const z=forward*Math.cos(pitch)-p.camera*Math.sin(pitch)
+    if(z<.18)return null
+    // La distancia de referencia mantiene estable el plano medio al cambiar la fuga.
+    const opticalDepth=p.perspective===1 ? z : 9*Math.pow(z/9,p.perspective)
+    const flat=(side*Math.cos(yaw)-depth*Math.sin(yaw))/opticalDepth
+    const angle=Math.atan(flat)
+    const x=W/2+focal*((1-p.lens)*flat+p.lens*angle)
+    const scale=focal/opticalDepth*((1-p.lens)+p.lens*Math.cos(angle))
+    return {x,angle,scale,foot:horizon+bend(x)+p.camera*scale/Math.cos(pitch)}
+  }
   paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,bend)
   const groundBottom=Math.max(bottom,horizon+bend(right)+100)
-  drawSierras(ctx,left,right,groundBottom,horizon,panorama,bend,col)
-  const earth=ctx.createLinearGradient(0,horizon,0,horizon+H*(1-p.horizon/100))
-  earth.addColorStop(0,hsl(col.ground-10,68,62));earth.addColorStop(.19,hsl(col.ground-6,62,72))
-  earth.addColorStop(.50,hsl(col.ground,54,65));earth.addColorStop(.85,hsl(col.ground+7,48,56));earth.addColorStop(1,hsl(col.ground+14,48,48))
+  drawSierras(ctx,left,right,groundBottom,horizon,panorama,bend,col,art)
+  let earth
+  if(poster)earth=pattern(ctx,art,'grassTex')
+  else{
+    earth=ctx.createLinearGradient(0,horizon,0,horizon+H*(1-p.horizon/100))
+    earth.addColorStop(0,hsl(col.ground-10,68,62));earth.addColorStop(.19,hsl(col.ground-6,62,72))
+    earth.addColorStop(.50,hsl(col.ground,54,65));earth.addColorStop(.85,hsl(col.ground+7,48,56));earth.addColorStop(1,hsl(col.ground+14,48,48))
+  }
   ctx.beginPath();ctx.moveTo(left,groundBottom)
   for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
   ctx.lineTo(right,groundBottom);ctx.fillStyle=earth;ctx.fill()
   ctx.beginPath()
   for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+bend(x))
-  ctx.strokeStyle=hsl(col.ground+17,49,34);ctx.lineWidth=1.4;ctx.stroke()
+  ctx.strokeStyle=poster ? ink : hsl(col.ground+17,49,34);ctx.lineWidth=poster ? 2.5 : 1.4;ctx.stroke()
+  if(poster){
+    // Matas de pasto granulado que avanzan con la cámara: dan profundidad a la textura plana.
+    let start=turf.findIndex(t=>t.z>=travel)
+    if(start<0)start=turf.length
+    for(let k=0;k<turf.length;k++){
+      const t=turf[(start+turf.length-1-k)%turf.length]
+      if(t.v>=6*Math.min(1,p.density))continue
+      const depth=(t.z-travel+DEPTH)%DEPTH
+      if(depth<.15)continue
+      const pr=project(t.x,depth)
+      if(!pr)continue
+      const zoom=pr.scale*.0037*t.s
+      if(pr.x+110*zoom<left || pr.x-110*zoom>right || pr.foot-30*zoom>bottom || pr.foot+30*zoom<top)continue
+      ctx.globalAlpha=Math.min(1,(DEPTH-depth)/2.4)
+      ctx.drawImage(art.tufts[t.v],pr.x-108*zoom,pr.foot-16*zoom,216*zoom,33*zoom)
+    }
+    ctx.globalAlpha=1
+  }
   let split=field.findIndex(f=>f.z>=travel)
   if(split<0)split=field.length
   for(let k=0;k<field.length;k++){
@@ -254,17 +396,9 @@ export function render(ctx,phase,p){
     if(f.keep>p.density/1.5)continue
     const depth=(f.z-travel+DEPTH)%DEPTH
     if(depth<.12)continue
-    const side=f.x-lateral
-    const forward=depth*Math.cos(yaw)+side*Math.sin(yaw)
-    const z=forward*Math.cos(pitch)-p.camera*Math.sin(pitch)
-    if(z<.18)continue
-    // La distancia de referencia mantiene estable el plano medio al cambiar la fuga.
-    const opticalDepth=p.perspective===1 ? z : 9*Math.pow(z/9,p.perspective)
-    const flat=(side*Math.cos(yaw)-depth*Math.sin(yaw))/opticalDepth
-    const angle=Math.atan(flat)
-    const x=W/2+focal*((1-p.lens)*flat+p.lens*angle)
-    const scale=focal/opticalDepth*((1-p.lens)+p.lens*Math.cos(angle))
-    const foot=horizon+bend(x)+p.camera*scale/Math.cos(pitch)
+    const pr=project(f.x,depth)
+    if(!pr)continue
+    const {x,angle,scale,foot}=pr
     const zoom=scale*.0037*f.scale*p.size, height=236*zoom
     if(x+120*zoom<left || x-120*zoom>right || foot-height>bottom+8 || foot+height<top)continue
     const nearFade=1-Math.max(0,1-depth)*Math.max(0,1-p.perspective)
@@ -286,4 +420,12 @@ export function render(ctx,phase,p){
     ctx.restore()
   }
   ctx.restore()
+  if(poster){
+    // Grano de impresión que cambia por cuadro y se repite igual en cada vuelta del loop.
+    const n=Math.floor(phase*p.duration*30), ox=(n*37)%128, oy=(n*53)%128
+    ctx.save();ctx.scale(ctx.canvas.width/W,ctx.canvas.height/H)
+    ctx.globalCompositeOperation='overlay';ctx.translate(-ox,-oy)
+    ctx.fillStyle=pattern(ctx,art,'grainTex');ctx.fillRect(ox,oy,W,H)
+    ctx.restore()
+  }
 }
