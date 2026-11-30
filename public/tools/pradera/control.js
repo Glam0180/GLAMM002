@@ -48,7 +48,9 @@ const groups = [
     ['sparkles','Destellos alrededor',0,32,1],['sparkleSize','Tamaño de destellos',.3,2.5,.05]]],
   ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['ridgeHeight','Altura de montañas (×)',0,2.5,.05],
+  ['Montañas', [['ridgeHeight','Altura (×)',0,2.5,.05],['ridgeCount','Cantidad de picos',2,16,1],
+    ['ridgeWidth','Ancho de cada pico',.2,1,.01],['ridgeHue','Tono (°)',-180,180,1],['ridgeLight','Luz',-40,20,1]]],
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],
     ['sunRise','Altura del sol',-1,2,.01],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
 ]
 const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)

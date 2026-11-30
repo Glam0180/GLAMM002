@@ -1,4 +1,4 @@
-export const defaults={style:1,world:0,ridgeHeight:1,sunRise:.45,sunSize:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
+export const defaults={style:1,world:0,ridgeHeight:1,ridgeCount:6,ridgeWidth:.68,ridgeHue:0,ridgeLight:0,sunRise:.45,sunSize:1,duration:15,laps:1,horizon:45,camera:2.1,density:.8,size:1.1,wind:.45,noise:.75,
   clouds:.6,hue:218,lens:0,mist:.99,yaw:-15,pitch:4.5,roll:22,fov:65,camX:-1.75,sway:.2,
   spins:0,squeeze:1,perspective:1,beats:2,disco:.78,tickerFont:1,tickerArch:.55,sparkles:8,sparkleSize:1,tickerSize:185,tickerWidth:1,tickerHeight:1,tickerWeight:0,tickerY:58,tickerOffset:0,tickerSpeed:1,
   echoes:2,echoGap:4,echoFade:.34}
@@ -475,27 +475,31 @@ function paintCurvedSky(ctx,phase,p,col,left,right,top,bottom,horizon,panorama,b
 }
 // Cordillera plana de dos tonos: picos iguales a distancia fija unidos por una loma baja.
 // Cara iluminada clara y cara en sombra oscura, sin textura ni contorno, como un recorte de papel.
-const period=1600, ridgeCount=6
-const ridgeSlot=[[0,10],[.16,16],[.5,1],[.84,16]] // [posición en el tramo, altura: 1 = pico]
+const period=1600
 // Línea donde termina el campo de flores; la cordillera y el sol se apoyan en ella.
 let seamNow=0
 function drawSierras(ctx,left,right,bottom,horizon,panorama,bend,col,art,scale=1,p){
-  const offset=panorama*.86, slot=period/ridgeCount, rise=96*scale
+  const offset=panorama*.86, slot=period/p.ridgeCount, rise=96*scale
+  // Tramo: loma baja, pie izquierdo, pico y pie derecho; el ancho separa los pies del pico.
+  const half=p.ridgeWidth/2, ridgeSlot=[[0,10],[.5-half,16],[.5,1],[.5+half,16]]
   const first=Math.floor((left-offset)/slot)-1,last=Math.ceil((right-offset)/slot)+1
   const at=(u,h)=>{const x=u*slot+offset;return [x,horizon+seamNow+bend(x)-h]}
   const ridge=new Path2D(),shade=new Path2D()
   ridge.moveTo(...at(first,-2))
   for(let k=first;k<=last;k++){
     for(const [u,h] of ridgeSlot)ridge.lineTo(...at(k+u,h===1 ? rise : h*scale))
-    const top=at(k+.5,rise),foot=at(k+.84,16*scale)
+    const top=at(k+.5,rise),foot=at(k+.5+half,16*scale)
     shade.moveTo(...top);shade.lineTo(...foot);shade.lineTo(top[0],foot[1]);shade.closePath()
   }
   ridge.lineTo(...at(last+1,10*scale))
   // Se cierra siguiendo la línea donde terminan las flores, para no tapar el pasto.
   for(let u=last+1;u>=first;u-=.125)ridge.lineTo(...at(u,-2))
   ridge.closePath()
-  const light=art.poster ? art.pc.mountLight : hsl(col.ground+64,48,80)
-  const dark=art.poster ? art.pc.mountDark : hsl(col.ground+48,40,36)
+  // Tono y luz propios: giran y aclaran los dos colores del mundo activo.
+  const rot=p.hue-218, w=worlds[p.world]||worlds[0]
+  const base=art.poster ? [w.mountLight,w.mountDark].map(([h,sat,l])=>[h+rot,sat,l])
+    : [[col.ground+64,48,80],[col.ground+48,40,36]]
+  const [light,dark]=base.map(([h,sat,l])=>hsl(h+p.ridgeHue,sat,Math.max(4,Math.min(96,l+p.ridgeLight))))
   ctx.fillStyle=light;ctx.fill(ridge)
   ctx.save();ctx.clip(ridge);ctx.fillStyle=dark;ctx.fill(shade);ctx.restore()
 }
@@ -551,7 +555,7 @@ export function render(ctx,phase,p){
   for(let x=left;x<=right;x+=2)ctx.lineTo(x,horizon+seamNow+bend(x))
   ctx.strokeStyle=poster ? art.pc.ink : hsl(col.ground+17,49,34);ctx.lineWidth=poster ? 2.5 : 1.4;ctx.stroke()
   // La cordillera va encima del suelo, apoyada donde terminan las flores.
-  drawSierras(ctx,left,right,groundBottom+seamNow,horizon,panorama,bend,col,art,p.ridgeHeight)
+  drawSierras(ctx,left,right,groundBottom+seamNow,horizon,panorama,bend,col,art,p.ridgeHeight,p)
   if(poster){
     // Matas de pasto granulado que avanzan con la cámara: dan profundidad a la textura plana.
     let start=turf.findIndex(t=>t.z>=travel)
