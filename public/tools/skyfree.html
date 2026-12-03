@@ -53,6 +53,11 @@
       #sidebar { flex-direction: column; }
       #sidebar > .win { flex: none; }
     }
+  #poster, #launch { cursor: url(/tools/cursor-point.png) 9 1, pointer; touch-action: none; }
+    #launch { position:absolute; left:80.74%; top:22.08%; width:11.12%; height:8.34%; border:0; padding:0; background:transparent; }
+    #sketch-holder:has(#launch[hidden]) #poster { cursor: none; }
+    #launch:focus-visible {outline:2px dotted white;}
+    #poster:focus {outline:none;}
   </style>
 </head>
 
@@ -91,7 +96,7 @@
         </div>
         <div class="daisy-main">
           <div class="daisy-canvas-wrap">
-            <div class="daisy-canvas" id="sketch-holder" aria-label="Escritorio de Windows 98 con el icono de SkiFree"><canvas id="poster" width="1080" height="1440"></canvas></div>
+            <div class="daisy-canvas" id="sketch-holder" aria-label="Escritorio de Windows 98 con el icono de SkiFree"><canvas tabindex="0" aria-label="Pista de SkiFree" id="poster" width="1080" height="1440"></canvas><button id="launch" aria-label="Abrir SkiFree" title="Abrir SkiFree"></button></div>
           </div>
         </div>
       </div>
@@ -106,13 +111,14 @@
           </div>
           <div class="daisy-panel y-panel">
 
-            <div class="y-sec">Escritorio</div>
-            <label class="y-row" for="trail">
-              <span class="y-lab">Estela del cursor <output for="trail" id="trailValue">4</output></span>
-              <input id="trail" type="range" min="0" max="12" value="4">
-            </label>
+            <div class="y-sec">SkiFree</div>
+            <p class="y-hint">Pulsa el icono para jugar. Mueve la manito, arrastra o usa ← → para esquiar. Clic, toque o espacio para saltar.</p>
+            <label class="y-row" for="pace"><span class="y-lab">Ritmo de bajada <output id="paceValue" for="pace">100%</output></span>
+              <input id="pace" type="range" min="60" max="140" step="5" value="100"></label>
+            <button class="cam-btn" id="restart">NUEVA PARTIDA</button>
+            <button class="cam-btn" id="desk">VOLVER AL ESCRITORIO</button>
             <div class="y-sec">reproducción</div>
-            <button class="cam-btn" id="play">PAUSAR LOOP</button>
+            <button class="cam-btn" id="play">PAUSAR</button>
             <div class="y-sec">exportar</div>
             <button class="cam-btn" id="bLoop">EXPORTAR LOOP MP4 · 1080×1440</button>
             <div class="y-hint" role="status" id="loopInfo">60 fps · 40 Mbps</div>

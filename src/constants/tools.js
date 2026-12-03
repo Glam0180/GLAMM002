@@ -3,7 +3,7 @@ export const TOOLS = [
     id: 'skyfree',
     slug: 'skyfree',
     name: 'Skyfree',
-    description: 'Un escritorio de Windows 98 con el icono clásico de SkiFree.',
+    description: 'Abre SkiFree desde Windows 98, esquiva obstáculos y escapa del monstruo de las nieves.',
     category: 'interaction',
     status: 'live',
     tech: ['Canvas API', 'WebCodecs'],

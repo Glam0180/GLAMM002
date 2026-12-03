@@ -1,49 +1,102 @@
-const desktop = new Image()
-const skier = new Image()
-const width = 540
-const height = 720
+import { SKIER_Y, OPEN_TIME, obstacle, catchFrame } from './game.js'
 
+const images = {}
 export async function loadDesktop() {
-  desktop.src = new URL('./desktop.png', import.meta.url)
-  skier.src = new URL('./skifree.png', import.meta.url)
-  await Promise.all([desktop.decode(), skier.decode()])
+  await Promise.all(['desktop', 'skifree', 'window', 'sprites'].map(async name => {
+    const img = new Image()
+    img.src = new URL(name + '.png', import.meta.url)
+    await img.decode()
+    images[name] = img
+  }))
 }
 
-// Each row is a row of pixels in the classic arrow cursor.
-const cursor = [
-  'X', 'XX', 'X.X', 'X..X', 'X...X', 'X....X', 'X.....X',
-  'X......X', 'X.......X', 'X........X', 'X.....XXXXX',
-  'X..X..X', 'X.X.X..X', 'XX..X..X', 'X....X..X', '.....XX',
-]
-const arrow = document.createElement('canvas')
-arrow.width = 11
-arrow.height = cursor.length
-const brush = arrow.getContext('2d')
-cursor.forEach((row, y) => {
-  for (let x = 0; x < row.length; x++) {
-    if (row[x] === '.') {
-      // Only pixels inside the outer edge of the arrow have white fill.
-      if (x < row.indexOf('X') || x > row.lastIndexOf('X')) continue
-    }
-    brush.fillStyle = row[x] === 'X' ? '#000' : '#fff'
-    brush.fillRect(x, y, 1, 1)
-  }
-})
+export function bounds(g) {
+  return g.inset ? [16, 33, 368, 468] : [0, 0, 400, 534]
+}
 
-export function render(ctx, phase, settings) {
+function sprite(c, tile, x, y, flip = false, angle = 0) {
+  c.save()
+  c.translate(Math.round(x), Math.round(y))
+  c.rotate(angle)
+  if (flip) c.scale(-1, 1)
+  c.drawImage(images.sprites, tile % 8 * 50, Math.floor(tile / 8) * 55, 50, 55, -25, -55, 50, 55)
+  c.restore()
+}
+
+function drawGame(c, g) {
+  c.drawImage(images.window, 0, 0)
+  c.save()
+  c.beginPath()
+  c.rect(4, 23, 391, 507)
+  c.clip()
+  const first = Math.max(-4, Math.floor((g.distance - SKIER_Y - 154) / 82))
+  for (let row = first; ; row++) {
+    const o = obstacle(row)
+    const y = SKIER_Y + o.worldY - g.distance
+    if (y > 580) break
+    sprite(c, o.tile, o.x, y)
+  }
+  if (g.mode === 'caught' || g.mode === 'over') {
+    sprite(c, catchFrame(g.catchTime), g.x, SKIER_Y)
+  } else {
+    if (g.distance >= 800) {
+      const beat = Math.floor(g.elapsed * 7)
+      sprite(c, 6 + beat % 6, g.monsterX, g.monsterY - beat % 2 * 2, beat % 2 === 0)
+    }
+    const lift = Math.round(22 * Math.sin(Math.PI * g.jump / 0.72))
+    if (lift > 0) {
+      c.fillStyle = '#bababa'
+      c.fillRect(Math.round(g.x) - 6, SKIER_Y, 14, 2)
+    }
+    const pose = Math.abs(g.vx) < 22 && !g.crash ? 20 : 13
+    sprite(c, pose, g.x, SKIER_Y - lift, g.vx < -22, g.crash ? -1.3 : g.vx / 1100)
+  }
+  c.restore()
+  c.fillStyle = '#000'
+  c.fillRect(256, 23, 140, 52)
+  c.fillStyle = '#fff'
+  c.fillRect(257, 24, 138, 50)
+  c.fillStyle = '#000'
+  c.font = 'bold 12px monospace'
+  const hundredths = Math.floor(g.elapsed * 100)
+  const pad = v => String(v).padStart(2, '0')
+  const clock = Math.floor(hundredths / 6000) + ':' + pad(Math.floor(hundredths / 100) % 60) + '.' + pad(hundredths % 100)
+  for (const [i, line] of [['Time:', clock], ['Dist:', Math.floor(g.distance / 8) + 'm'], ['Speed:', Math.round(g.speed / 8) + 'm/s'], ['Style:', g.style]].entries()) {
+    c.textAlign = 'left'
+    c.fillText(line[0], 259, 35 + i * 12)
+    c.textAlign = 'right'
+    c.fillText(line[1], 392, 35 + i * 12)
+  }
+  if (g.mode === 'over') {
+    c.fillStyle = '#fff5a3'
+    c.fillRect(125, 271, 150, 21)
+    c.strokeStyle = '#111'
+    c.strokeRect(125.5, 271.5, 149, 20)
+    c.textAlign = 'center'
+    c.fillStyle = '#000'
+    c.fillText('F2 · Jugar de nuevo', 200, 286)
+  }
+}
+
+export function render(ctx, g) {
   ctx.save()
-  ctx.scale(ctx.canvas.width / width, ctx.canvas.height / height)
+  ctx.scale(ctx.canvas.width / 400, ctx.canvas.height / 534)
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(desktop, 0, 0)
-  ctx.drawImage(skier, 436, 159, 60, 60)
-  // Periodic movement slows as the pointer reaches the game icon.
-  for (let i = settings.trail; i >= 0; i--) {
-    const angle = (phase - i * 0.007) * 2 * Math.PI
-    const t = (1 - Math.cos(angle)) / 2
-    const x = Math.round(152 + 330 * t)
-    const y = Math.round(551 - 341 * t - 18 * Math.sin(angle))
-    ctx.globalAlpha = i === 0 ? 1 : 0.65 * (1 - i / (settings.trail + 1))
-    ctx.drawImage(arrow, x, y)
+  if (g.mode === 'desktop' || g.mode === 'opening' || g.inset) {
+    ctx.drawImage(images.desktop, 0, 0, 400, 534)
+    ctx.drawImage(images.skifree, 436 * 400/540, 159 * 534/720, 60 * 400/540, 60 * 534/720)
+  }
+  if (g.mode === 'opening') {
+    const t = Math.min(1, Math.floor(10 * g.opening / OPEN_TIME) / 9)
+    ctx.strokeStyle = '#fff'
+    ctx.globalCompositeOperation = 'difference'
+    ctx.lineWidth = 2
+    ctx.strokeRect(324 * (1-t) + 1, 119 * (1-t) + 1, 43 + 354*t, 43 + 487*t)
+  } else if (g.mode !== 'desktop') {
+    const [x, y, w, h] = bounds(g)
+    ctx.translate(x, y)
+    ctx.scale(w/400, h/534)
+    drawGame(ctx, g)
   }
   ctx.restore()
 }
