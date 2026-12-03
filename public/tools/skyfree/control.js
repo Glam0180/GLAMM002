@@ -23,6 +23,8 @@ let state = newGame()
 let playing = true, exporting = false, previous = null, accumulator = 0
 const keys = new Set()
 let target = null, jump = false
+let auto = true, lastManual = -1e9
+const manual = () => { lastManual = performance.now() }
 const replay = new Array(480)
 let recorded = 0
 let minimized = null
@@ -57,6 +59,7 @@ launch.onclick = () => {
   canvas.focus({preventScroll:true})
 }
 $('play').onclick = pause
+$('auto').onclick = () => { auto = !auto; $('auto').textContent = 'PILOTO AUTOMÁTICO: ' + (auto ? 'SÍ' : 'NO') }
 $('restart').onclick = () => reset('opening')
 $('desk').onclick = () => reset('desktop')
 const pace = $('pace')
@@ -73,7 +76,7 @@ function position(e) {
     ((e.clientY-rect.top)*534/rect.height-y)*534/h]
 }
 canvas.onpointermove = e => {
-  if (!exporting && playing && state.mode === 'skiing') target = position(e)[0]
+  if (!exporting && playing && state.mode === 'skiing') { target = position(e)[0]; manual() }
 }
 canvas.onpointerdown = e => {
   if (exporting || !e.isPrimary || e.button !== 0) return
@@ -98,6 +101,7 @@ canvas.onpointerdown = e => {
   if (playing && state.mode === 'skiing') {
     target = x
     jump = true
+    manual()
     canvas.setPointerCapture(e.pointerId)
   }
 }
@@ -112,6 +116,7 @@ canvas.onkeydown = e => {
   else if (e.code === 'F3') pause()
   else if (playing) {
     keys.add(e.code)
+    manual()
     if (e.code === 'Space') jump = true
     if (e.code.startsWith('Arrow')) target = null
   }
@@ -131,7 +136,8 @@ function frame(now) {
     if (playing && previous !== null && state.mode !== 'desktop' && state.mode !== 'over') {
       accumulator += Math.min((now-previous)/1000, 0.1)
       while (accumulator >= STEP) {
-        advance(state, { target, jump, axis: Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')),
+        const piloto = auto && !keys.size && now - lastManual > 1500
+        advance(state, { auto: piloto, target: piloto ? null : target, jump, axis: Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')),
           throttle: (pace.value - 100)/40 + Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp')) })
         jump = false
         replay[recorded++ % replay.length] = {...state}
@@ -153,7 +159,7 @@ function exportFrames() {
   const demo = newGame('opening')
   return Array.from({length:replay.length}, (_,i) => {
     const snapshot = i === 0 ? newGame() : {...demo}
-    advance(demo,{axis: Math.sin(i/45)*0.7, throttle:0, jump:false})
+    advance(demo,{auto:true, throttle:0, jump:false})
     return snapshot
   })
 }

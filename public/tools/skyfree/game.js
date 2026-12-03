@@ -1,9 +1,10 @@
 export const STEP = 1 / 60
+export const JUMP = 0.62
 export const OPEN_TIME = 0.42
 export const SKIER_Y = 372
 const catchTiming = [0.2, 0.4, 0.6, 0.8, 1, 2, 2.2, 2.4, 2.6, 2.8, 3, 3.2, 4.2]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-const hash = n => {
+export const hash = n => {
   let h = Math.imul(n + 1, 2654435761) >>> 0
   h = Math.imul(h ^ (h >>> 16), 2246822519) >>> 0
   return (h ^ (h >>> 13)) >>> 0
@@ -11,7 +12,7 @@ const hash = n => {
 
 export function newGame(mode = 'desktop') {
   return { mode, elapsed: 0, opening: 0, x: 200, vx: 0, distance: 0, speed: 0,
-    crash: 0, jump: 0, style: 0, catchTime: 0, lastHit: -1, inset: false, facing: 0 }
+    crash: 0, jump: 0, style: 0, catchTime: 0, lastHit: -1, inset: false, facing: 0, trick: 0, jumpLen: JUMP }
 }
 
 // Cada fila tiene una posición estable: el video y la partida en vivo comparten la pista.
@@ -65,6 +66,8 @@ const SLOTS = []
   ;[...extra, ...fill].forEach((s, j) => { SLOTS.push({ x: s.x, y: s.y, t }); t += Math.max(0.07, 0.42 * Math.pow(0.92, j)) })
 })()
 
+const MONSTERS = [['m_run1', 'm_run2'], ['m_walk1', 'm_walk2'], ['m_wave', 'm_roar']]
+export function hordeCount(t) { let n = 0; for (const s of SLOTS) if (t >= s.t) n++; return n }
 export function horde(g) {
   const t = g.elapsed, out = []
   const follow = (g.x - 200) * 0.22
@@ -81,8 +84,8 @@ export function horde(g) {
     out.push({
       x: startX + (s.x - startX) * e + (sway + follow) * e,
       y: -20 + (s.y + 20) * e + (surge - bob + lunge) * e,
-      frame: 6 + Math.floor(run) % 6,
-      flip: Math.floor(run) % 2 === 0
+      name: MONSTERS[i % 3][Math.floor(run / 2) % 2],
+      flip: (i * 7 + 3) % 5 < 2
     })
   })
   return out.sort((a, b) => a.y - b.y)
@@ -95,10 +98,11 @@ export function advance(g, input) {
     return
   }
   if (g.mode !== 'skiing') return
+  if (input.auto) { const a = autopilot(g); input = { ...input, axis: 0, target: a.target, jump: input.jump || a.jump } }
   g.elapsed += STEP
   g.crash = Math.max(0, g.crash - STEP)
   g.jump = Math.max(0, g.jump - STEP)
-  if (input.jump && !g.crash && !g.jump) g.jump = 0.62
+  if (input.jump && !g.crash && !g.jump) { g.jump = g.jumpLen = JUMP; g.trick = (g.trick + 1) % 4 }
   const steer = input.axis || (input.target == null ? 0 : clamp((input.target - g.x) / 24, -1, 1))
   g.vx += ((g.crash ? 0 : steer * 250) - g.vx) * 0.2
   const nextX = clamp(g.x + g.vx * STEP, 18, 381)
@@ -107,8 +111,8 @@ export function advance(g, input) {
   if (Math.abs(lateralSpeed) > 90) g.facing = Math.sign(lateralSpeed)
   else if (Math.abs(lateralSpeed) < 45) g.facing = 0
   g.x = nextX
-  const desiredSpeed = g.crash ? 0 : (250 + input.throttle * 95)
-  g.speed += (desiredSpeed - g.speed) * 0.09
+  const desiredSpeed = g.crash ? 0 : (300 + input.throttle * 110)
+  g.speed += (desiredSpeed - g.speed) * (g.speed < desiredSpeed ? 0.035 : 0.09)
   g.distance += g.speed * STEP
   const row = Math.round((g.distance - 154) / 82)
   if (row >= 0 && row !== g.lastHit) {
@@ -117,8 +121,28 @@ export function advance(g, input) {
       g.lastHit = row
       if (g.jump > 0.1 || o.tile === 18) {
         g.style += 10
-        if (o.tile === 18) g.jump = 0.62
-      } else if (o.tile !== 19) g.crash = 0.7
+        if (o.tile === 18) { g.jump = g.jumpLen = JUMP * 1.4; g.trick = (g.trick + 1) % 4 }
+      } else if (o.tile !== 19) g.crash = 0.8
     }
   }
+}
+
+/* ─────────── Piloto automático ───────────
+   Zigzag suave, esquiva lo que choca, busca las rampas y salta los montículos. */
+export function autopilot(g) {
+  const t = g.elapsed
+  let want = 200 + Math.sin(t * 0.83) * 115 + Math.sin(t * 2.1 + 1) * 35
+  let jump = false
+  const row0 = Math.max(0, Math.round((g.distance - 154) / 82) - 1)
+  for (let r = row0; r < row0 + 4; r++) {
+    const o = obstacle(r), dy = o.worldY - g.distance
+    if (dy < -8 || dy > 170) continue
+    if (o.tile === 19) { if (dy > 0 && dy < 12 && Math.abs(g.x - o.x) < 22) jump = true; continue }
+    if (o.tile === 18) { if (dy < 130) want = o.x; continue }
+    const dx = want - o.x
+    if (Math.abs(dx) < 32) want = o.x + (dx >= 0 ? 36 : -36)
+    if (want < 28 || want > 372) want = o.x + (dx >= 0 ? -36 : 36)
+    if (dy > 0 && dy < 18 && Math.abs(g.x - o.x) < 16) jump = true
+  }
+  return { target: clamp(want, 28, 372), jump }
 }
