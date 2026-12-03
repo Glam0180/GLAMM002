@@ -1,5 +1,5 @@
 import { advance, newGame, STEP } from './game.js'
-import { render, loadDesktop, bounds } from './scene.js'
+import { render, loadDesktop, bounds, chromeHit, inContent } from './scene.js'
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -23,7 +23,7 @@ let state = newGame()
 let playing = true, exporting = false, previous = null, accumulator = 0
 const keys = new Set()
 let target = null, jump = false
-const replay = new Array(240)
+const replay = new Array(480)
 let recorded = 0
 let minimized = null
 function resetInput() {
@@ -80,9 +80,10 @@ canvas.onpointerdown = e => {
   canvas.focus({preventScroll:true})
   const [x,y] = position(e)
   if (state.mode === 'opening' || state.mode === 'desktop') return
-  if (y >= 4 && y <= 22 && x >= 343 && x <= 394) {
-    if (x >= 377) reset('desktop')
-    else if (x < 360) {
+  const hit = chromeHit(x, y)
+  if (hit) {
+    if (hit === 'close') reset('desktop')
+    else if (hit === 'min') {
       minimized = state
       state = newGame()
       resetInput()
@@ -92,7 +93,7 @@ canvas.onpointerdown = e => {
     else state.inset = !state.inset
     return
   }
-  if (x < 4 || x > 395 || y < 23 || y > 530) return
+  if (!inContent(x, y)) return
   if (state.mode === 'over') { reset('opening'); return }
   if (playing && state.mode === 'skiing') {
     target = x
@@ -137,7 +138,7 @@ function frame(now) {
         accumulator -= STEP
       }
     }
-    render(context, state)
+    render(context, state, now / 1000)
   }
   previous = now
   requestAnimationFrame(frame)
@@ -150,7 +151,7 @@ function exportFrames() {
     return Array.from({length:replay.length}, (_,i) => replay[(recorded-count+Math.floor(i*count/replay.length)) % replay.length])
   }
   const demo = newGame('opening')
-  return Array.from({length:240}, (_,i) => {
+  return Array.from({length:replay.length}, (_,i) => {
     const snapshot = i === 0 ? newGame() : {...demo}
     advance(demo,{axis: Math.sin(i/45)*0.7, throttle:0, jump:false})
     return snapshot
@@ -166,7 +167,7 @@ $('bLoop').onclick=async()=>{
   const frames=exportFrames(), fps=60, total=frames.length
   const seam=document.createElement("canvas")
   seam.width=RW; seam.height=RH
-  render(seam.getContext("2d"), frames[0])
+  render(seam.getContext("2d"), frames[0], 0)
   const status=msg=>{info.textContent=msg}
   const controls=[...document.querySelectorAll('#sidebar button, #sidebar input, #sidebar textarea')]
   const disabled=controls.map(el=>el.disabled)
@@ -187,7 +188,7 @@ $('bLoop').onclick=async()=>{
     encoder.configure(config)
     for(let i=0;i<total;i++) {
       if(failure) throw failure
-      render(context,frames[i])
+      render(context,frames[i],i/fps)
       if(i >= total-16) {
         context.globalAlpha=(i-(total-16))/16
         context.drawImage(seam,0,0)
