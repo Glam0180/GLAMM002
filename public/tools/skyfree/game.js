@@ -45,7 +45,7 @@ export function catchFrame(time) {
 const COLS = 8, GAP = 46, LEFT = 200 - GAP * (COLS - 1) / 2
 const ROWS_Y = [96, 140, 184, 228, 266]
 const FILL_Y = [118, 162, 206, 247]
-export const HORDE_START = 0.55, HORDE_STEP = 0.17, HORDE_HOLD = 8.5
+export const HORDE_START = 0.1, HORDE_STEP = 0.07, HORDE_HOLD = 4
 const SLOTS = []
 ;(() => {
   let t = HORDE_START
@@ -63,7 +63,7 @@ const SLOTS = []
   FILL_Y.forEach((y, r) => { for (let k = 0; k < COLS - 1; k++) fill.push({ x: LEFT + GAP / 2 + k * GAP, y, o: hash(r * 50 + k) }) })
   fill.sort((a, b) => a.o - b.o)
   t = HORDE_HOLD
-  ;[...extra, ...fill].forEach((s, j) => { SLOTS.push({ x: s.x, y: s.y, t }); t += Math.max(0.07, 0.42 * Math.pow(0.92, j)) })
+  ;[...extra, ...fill].forEach((s, j) => { SLOTS.push({ x: s.x, y: s.y, t }); t += Math.max(0.05, 0.25 * Math.pow(0.9, j)) })
 })()
 
 const MONSTERS = [['m_run1', 'm_run2'], ['m_walk1', 'm_walk2'], ['m_wave', 'm_roar']]
@@ -75,7 +75,7 @@ export function horde(g) {
   SLOTS.forEach((s, i) => {
     const age = t - s.t
     if (age < 0) return
-    const p = Math.min(1, age / 0.45), e = 1 - Math.pow(1 - p, 3)
+    const p = Math.min(1, age / 0.3), e = 1 - Math.pow(1 - p, 3)
     const run = t * 12 + i * 2.3
     const bob = Math.abs(Math.sin(run * 0.5)) * 3
     const sway = Math.sin(t * 2.3 + i * 1.7) * 5

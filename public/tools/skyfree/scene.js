@@ -49,6 +49,7 @@ function arcCanvas(w, h) {
 let arcs, chrome, hud, ava, face
 const FACE = [808, 1168, 256, 256] // cuadrado de la cara, px de lienzo
 let zoom = 1.7
+let hordePos = m => [m.x * UX, m.y * UY]
 export function setZoom(z) { zoom = z }
 
 function buildChrome() {
@@ -235,7 +236,7 @@ function drawFeast(ctx, g, sx, sy) {
   const eaten = new Set()
   base.forEach(m => {
     const i = m.idx
-    let x = m.x * UX, y = m.y * UY, name = m.name, flip = m.flip
+    let [x, y] = hordePos(m), name = m.name, flip = m.flip
     const k = eaters[i]
     if (i === 0) {
       x += (sx - x) * e(u / FEAST_GRAB); y += (sy + 6 - y) * e(u / FEAST_GRAB)
@@ -353,6 +354,9 @@ function drawGame(ctx, g, time) {
     shX = (540 - sx) * k; shY = (800 - (ay + (sy - ay) * z)) * k
   }
   ctx.translate(sx + shX, ay + shY); ctx.scale(z, z); ctx.translate(-sx, -ay)
+  // la horda ocupa siempre la parte de arriba de la pantalla, con cualquier zoom
+  const drop = (z - 1) * 120
+  hordePos = m => [sx + (m.x * UX - sx - shX) / z, ay + (m.y * UY + drop - ay - shY) / z]
   const yTop = ay + (46 - ay - shY) / z, yBot = ay + (1440 - ay - shY) / z
   const top = g.distance + (yTop - sy) / S - 10, bottom = g.distance + (yBot - sy) / S + 10
   for (let r = Math.floor(top / WAVE_GAP) - 1; r * WAVE_GAP < bottom; r++) {
@@ -369,7 +373,7 @@ function drawGame(ctx, g, time) {
     tile(ctx, o.tile, toX(o.x), y)
   }
   if (g.mode === 'feast') drawFeast(ctx, g, sx, sy)
-  else for (const m of horde(g)) spr(ctx, m.name, m.x * UX, m.y * UY, m.flip)
+  else for (const m of horde(g)) { const [x, y] = hordePos(m); spr(ctx, m.name, x, y, m.flip) }
   if (g.mode === 'feast') {
   } else if (g.mode === 'caught' || g.mode === 'over') {
     tile(ctx, catchFrame(g.catchTime), sx, sy)

@@ -3,8 +3,8 @@ import { makeBuf, R, px, raised, button, sunken, thin, win, txt, textW, bmp, dis
 import * as I from './icons.js'
 
 // Icono de SkiFree en el escritorio (espacio 540×720) y su versión en px de lienzo.
-const SKI = { x: 474, y: 84 }
-export const ICON_DEV = [SKI.x * 2, SKI.y * 2, 64, 64]
+const SKI = { x: 423, y: 118 }
+export const ICON_DEV = [SKI.x * 2, SKI.y * 2, 128, 128]
 
 let base, dyn, imgs, catImg, butImg
 
@@ -40,22 +40,22 @@ function deskIcon(c, cx, y, draw, label, sel = false) {
   txt(c, label, cx + 1, y + 45, { col: '#ffffff', align: 'center' })
 }
 
+// Icono grande: el dibujo de 32 px se duplica píxel a píxel (64 px).
+function bigIcon(c, cx, y, draw, label, sel = false) {
+  const t = makeBuf(32, 32)
+  draw(t, 0, 0)
+  c.drawImage(t.canvas, cx - 32, y, 64, 64)
+  const w = textW(label, { size: 13 }) + 6
+  if (sel) { R(c, cx - (w >> 1), y + 68, w, 17, C.navy); dotted(c, cx - (w >> 1), y + 68, w, 17, '#ffff80') }
+  txt(c, label, cx + 1, y + 81, { col: '#ffffff', align: 'center', size: 13 })
+}
+
 function paintBase(c) {
   R(c, 0, 0, 540, 720, C.teal)
 
   // iconos del escritorio
-  deskIcon(c, 27, 8, I.computer, 'Mi PC')
-  deskIcon(c, 27, 70, I.recycle, 'Papelera')
-  deskIcon(c, 27, 132, I.globe, 'Internet')
-  deskIcon(c, 27, 194, (c, x, y) => I.folder(c, x, y), 'Mis docs')
-  deskIcon(c, 27, 256, I.notepad, 'Notas')
-  deskIcon(c, 490, 8, I.cd, 'Música')
-  deskIcon(c, SKI.x + 16, SKI.y, (c, x, y) => I.skifree(c, x, y, imgs.skifree), 'SkiFree', true)
-  deskIcon(c, 490, 160, I.mine, 'Buscaminas')
-  deskIcon(c, 490, 236, (c, x, y) => I.folder(c, x, y, '#ffb000'), 'Fotos 98')
-  deskIcon(c, 300, 600, I.notepad, 'LEEME.txt')
-  deskIcon(c, 384, 600, I.virus, 'NO_ABRIR.exe')
-  deskIcon(c, 470, 600, I.computer, 'Panel')
+  bigIcon(c, 455, 14, I.computer, 'Mi PC')
+  bigIcon(c, SKI.x + 32, SKI.y, (c, x, y) => I.skifree(c, x, y, imgs.skifree), 'SkiFree', true)
 
   paint(c)
   extractor(c)
