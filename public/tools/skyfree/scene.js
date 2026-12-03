@@ -56,8 +56,7 @@ function drawGame(c, g) {
     if (g.crash) {
       sprite(c, 13, g.x, SKIER_Y, g.vx < 0, -1.3)
     } else {
-      // Lean into the turn while keeping the frontal skiing pose.
-      sprite(c, 20, g.x, SKIER_Y - lift, false, g.vx / 1100)
+      sprite(c, g.facing ? 13 : 20, g.x, SKIER_Y - lift, g.facing < 0, g.vx / 1100)
     }
   }
   c.restore()

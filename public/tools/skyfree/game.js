@@ -7,7 +7,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 export function newGame(mode = 'desktop') {
   return { mode, elapsed: 0, opening: 0, x: 200, vx: 0, distance: 0, speed: 0,
     crash: 0, jump: 0, style: 0, monsterX: 200, monsterY: -60, catchTime: 0,
-    lastHit: -1, inset: false }
+    lastHit: -1, inset: false, facing: 0 }
 }
 
 // Each row has a stable position so the video and the live run share one slope.
@@ -42,7 +42,12 @@ export function advance(g, input) {
   if (input.jump && !g.crash && !g.jump) g.jump = 0.72
   const steer = input.axis || (input.target == null ? 0 : clamp((input.target - g.x) / 28, -1, 1))
   g.vx += ((g.crash ? 0 : steer * 180) - g.vx) * 0.15
-  g.x = clamp(g.x + g.vx * STEP, 18, 381)
+  const nextX = clamp(g.x + g.vx * STEP, 18, 381)
+  const lateralSpeed = (nextX - g.x) / STEP
+  // Separate thresholds keep small corrections from flickering between poses.
+  if (Math.abs(lateralSpeed) > 80) g.facing = Math.sign(lateralSpeed)
+  else if (Math.abs(lateralSpeed) < 40) g.facing = 0
+  g.x = nextX
   const desiredSpeed = g.crash ? 0 : (160 + input.throttle * 64)
   g.speed += (desiredSpeed - g.speed) * 0.07
   g.distance += g.speed * STEP
