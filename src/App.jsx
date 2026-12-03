@@ -41,6 +41,7 @@ export default function App() {
         <Route path="tools/tracking-cuadros" element={<TrackingCuadros />} />
         <Route path="tools/corredor" element={<Corredor />} />
         <Route path="tools/estela" element={<Estela />} />
+        <Route path="tools/skyfree" element={<PosterFrame src="/tools/skyfree.html" title="Skyfree" />} />
         <Route path="tools/pradera" element={<PosterFrame src="/tools/pradera.html" title="Pradera" />} />
         <Route path="tools/rocio" element={<PosterFrame src="/tools/rocio.html" title="Rocío" />} />
         <Route path="tools/cascada" element={<Cascada />} />

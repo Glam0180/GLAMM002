@@ -1,5 +1,17 @@
 export const TOOLS = [
   {
+    id: 'skyfree',
+    slug: 'skyfree',
+    name: 'Skyfree',
+    description: 'Un escritorio de Windows 98 con el icono clásico de SkiFree.',
+    category: 'interaction',
+    status: 'live',
+    tech: ['Canvas API', 'WebCodecs'],
+    path: '/tools/skyfree',
+    index: '021',
+    thumbnail: '/tool-thumbnails/skyfree.webp',
+  },
+  {
     id: 'pradera',
     slug: 'pradera',
     name: 'Pradera',
