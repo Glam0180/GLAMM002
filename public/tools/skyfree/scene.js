@@ -1,5 +1,5 @@
-import { SKIER_Y, OPEN_TIME, obstacle, waves, WAVE_GAP, catchFrame, horde, hordeCount, hash, HORDE_HOLD } from './game.js'
-import { makeBuf, R, px, win, txt, ln, disc } from './pixel.js'
+import { SKIER_Y, OPEN_TIME, obstacle, waves, WAVE_GAP, catchFrame, horde, hordeCount, hash, HORDE_HOLD, FEAST_GRAB, FEAST_BURST } from './game.js'
+import { makeBuf, R, px, win, txt, ln, disc, bmp } from './pixel.js'
 import { buildDesktop, drawDesktop, ICON_DEV } from './desktop.js'
 
 const images = {}
@@ -7,7 +7,7 @@ const images = {}
 const UX = 1080 / 400, UY = 1440 / 534, S = 4
 
 // Sprites sacados de la hoja de personaje (skier98.png): [x, y, w, h]
-const ATLAS = {"side": [0, 0, 23, 26], "sharp": [24, 0, 22, 28], "diag": [47, 0, 16, 31], "down": [64, 0, 15, 32], "spread": [80, 0, 32, 32], "flip": [113, 0, 29, 32], "upside": [143, 0, 31, 24], "land": [175, 0, 28, 31], "ouch": [204, 0, 31, 31], "sit": [236, 0, 31, 23], "skate1": [268, 0, 23, 26], "skate2": [292, 0, 23, 26], "tangle": [316, 0, 32, 25], "trick": [349, 0, 25, 31], "m_wave": [375, 0, 32, 40], "m_roar": [408, 0, 28, 42], "m_walk1": [437, 0, 25, 43], "m_walk2": [463, 0, 30, 38], "m_run1": [494, 0, 26, 37], "m_run2": [521, 0, 26, 37]}
+const ATLAS = {"side": [0, 0, 23, 26], "sharp": [24, 0, 22, 28], "diag": [47, 0, 16, 31], "down": [64, 0, 15, 32], "spread": [80, 0, 32, 32], "flip": [113, 0, 29, 32], "upside": [143, 0, 31, 24], "land": [175, 0, 28, 31], "ouch": [204, 0, 31, 31], "sit": [236, 0, 31, 23], "skate1": [268, 0, 23, 26], "skate2": [292, 0, 23, 26], "tangle": [316, 0, 32, 25], "trick": [349, 0, 25, 31], "m_wave": [375, 0, 32, 40], "m_roar": [408, 0, 28, 42], "m_walk1": [437, 0, 25, 43], "m_walk2": [463, 0, 30, 38], "m_run1": [494, 0, 26, 37], "m_run2": [521, 0, 26, 37], "eat1": [548, 0, 32, 41], "eat2": [581, 0, 29, 41], "eat3": [611, 0, 29, 41], "eat4": [641, 0, 23, 41]}
 
 export async function loadDesktop() {
   await Promise.all(['skifree', 'sprites', 'skier98'].map(async name => {
@@ -154,6 +154,143 @@ function drawSpeed(ctx, g, sx, sy) {
   }
 }
 
+
+/* ─────────── El festín (triple clic) ─────────── */
+const PARTS_ART = {
+  head: ['..RRRR..', '.RRRRRRB', 'RRRRRRR.', '.YYYYY..', '.YBBBY..', '.YYYYY..', '..YYY...', '..rrr...'],
+  torso: ['.rrrrr.', 'MBBBBBM', 'MBBBBBM', 'rBBBBBr', '.BBYBB.', '.BBBBB.', '.BBBBB.', '.rr.rr.'],
+  arm: ['rrr', 'MMM', 'MMM', 'MMM', 'MMM', 'MMM', 'KKK', 'KKK'],
+  leg: ['rrr', 'BBB', 'BBB', 'BBB', 'BBB', 'BBB', 'GGG', 'GGG', 'KKK'],
+  ski: ['K', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'K'],
+  pole: ['K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K', 'K']
+}
+const PART_PAL = { R: '#ff0000', B: '#0000ff', Y: '#bfbf00', M: '#ff00ff', G: '#00bf00', K: '#000000', r: '#b00000' }
+PART_PAL.Y2 = '#ffff00'
+let partCanvas = null
+function partArt(name) {
+  if (!partCanvas) {
+    partCanvas = {}
+    for (const [k, rows] of Object.entries(PARTS_ART)) {
+      const c = makeBuf(rows[0].length, rows.length)
+      bmp(c, rows, 0, 0, k === 'ski' ? { ...PART_PAL, Y: '#ffff00' } : PART_PAL)
+      partCanvas[k] = c.canvas
+    }
+  }
+  return partCanvas[name]
+}
+const PARTS = ['torso', 'head', 'arm', 'leg', 'arm', 'leg', 'ski', 'ski', 'pole', 'pole']
+const GRAV = 2400
+function fly(k, u, sx, sy, salt) {
+  const h = hash(k * 97 + salt)
+  const vx = ((h % 1000) / 1000 - 0.5) * (salt ? 900 : 1300)
+  const vy = -(380 + (h >>> 10) % (salt ? 700 : 520))
+  const y0 = sy - 60, landY = sy - 30 + ((h >>> 4) % 190)
+  const tl = (-vy + Math.sqrt(vy * vy + 2 * GRAV * (landY - y0))) / GRAV
+  const tt = Math.min(u, tl)
+  return { x: sx + vx * tt, y: y0 + vy * tt + GRAV * tt * tt / 2, landed: u >= tl, tl, spin: ((h >>> 7) % 13 - 6) * 2.2 * tt, h }
+}
+function pixBlob(ctx, cx, cy, rx, ry, col) {
+  ctx.fillStyle = col
+  for (let dy = -ry; dy <= ry; dy++) {
+    const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))) + 0.3)
+    ctx.fillRect(Math.round(cx / S) * S - w * S, Math.round(cy / S) * S + dy * S, (2 * w + 1) * S, S)
+  }
+}
+function drawPart(ctx, name, x, y, angle) {
+  const cv = partArt(name), w = cv.width * S, h = cv.height * S
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(Math.round(angle / (Math.PI / 4)) * (Math.PI / 4))
+  ctx.drawImage(cv, -Math.round(w / 2), -Math.round(h / 2), w, h); ctx.restore()
+}
+function mouthBlood(ctx, mx, my, u, k) {
+  ctx.fillStyle = '#c00000'; ctx.fillRect(mx - 4 * S, my, 9 * S, S); ctx.fillRect(mx - 3 * S, my + S, 2 * S, S); ctx.fillRect(mx + 2 * S, my + S, S, S)
+  ctx.fillStyle = '#ff2020'; ctx.fillRect(mx - 2 * S, my - S, 3 * S, S)
+  for (let d = 0; d < 3; d++) {
+    const p = ((u * (1.1 + d * 0.3) + d * 0.37 + k * 0.13) % 1)
+    ctx.fillStyle = d % 2 ? '#c00000' : '#900000'
+    ctx.fillRect(mx + (d - 1) * 3 * S, my + 2 * S + Math.round(p * 18) * S, S, S * (1 + (p < 0.2 ? 1 : 0)))
+  }
+}
+function drawFeast(ctx, g, sx, sy) {
+  const u = g.feast, b = u - FEAST_BURST
+  const base = horde(g).sort((a, b2) => a.idx - b2.idx)
+  const e = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
+  const parts = PARTS.map((name, k) => ({ name, k, ...fly(k, Math.max(0, b), sx, sy, 0) }))
+  const ground = [], actors = [], air = []
+  // charco que crece bajo el monstruo principal
+  if (b > 0) {
+    const pool = Math.min(1, b / 2.5)
+    pixBlob(ctx, sx, sy + 8, Math.round(6 + 22 * pool), Math.round(2 + 7 * pool), '#a00000')
+    pixBlob(ctx, sx - 12, sy + 4, Math.round(3 + 12 * pool), Math.round(1 + 4 * pool), '#d00000')
+  }
+  // gotas de sangre: vuelan y quedan como manchas
+  if (b > 0) for (let k = 0; k < 70; k++) {
+    const d = fly(k + 20, b, sx, sy, 1)
+    if (d.landed) {
+      const r = 1 + d.h % 3
+      ground.push(() => { pixBlob(ctx, d.x, d.y, r + 1, Math.max(1, r - 1), '#a00000'); pixBlob(ctx, d.x, d.y, r, Math.max(0, r - 2), '#d80000') })
+    } else air.push(() => { ctx.fillStyle = k % 3 ? '#e00000' : '#900000'; ctx.fillRect(Math.round(d.x / S) * S, Math.round(d.y / S) * S, S * (1 + k % 2), S * (1 + k % 2)) })
+  }
+  // quién se come qué: el 0 es el principal; 1..5 van por cabeza, brazos y piernas
+  const eaters = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }
+  const eaten = new Set()
+  base.forEach(m => {
+    const i = m.idx
+    let x = m.x * UX, y = m.y * UY, name = m.name, flip = m.flip
+    const k = eaters[i]
+    if (i === 0) {
+      x += (sx - x) * e(u / FEAST_GRAB); y += (sy + 6 - y) * e(u / FEAST_GRAB)
+      if (u < FEAST_GRAB) name = Math.floor(u * 10) % 2 ? 'm_run1' : 'm_run2'
+      else if (u < FEAST_BURST) { name = u < 0.9 ? 'eat1' : 'eat2'; flip = false }
+      else {
+        name = 'm_roar'; flip = false
+        const chew = Math.floor(b * 7) % 2
+        const my = y - 32 * S + chew * S, mx = x - 2 * S
+        actors.push({ y, draw: () => { spr(ctx, name, x, y + chew * S, false); drawPart(ctx, 'torso', mx, my + 4 * S, Math.PI / 2 + chew * 0.8); mouthBlood(ctx, mx, my + 2 * S, b, 0) } })
+        eaten.add(0)
+        return
+      }
+      actors.push({ y, draw: () => spr(ctx, name, x, y, flip) })
+      return
+    }
+    if (k !== undefined && b > 0) {
+      const p = parts[k], go = (b - p.tl - 0.15) / 0.7
+      const tx = p.x + (i % 2 ? -10 : 10) * S, ty = p.y + 18 * S
+      if (go > 0) { x += (tx - x) * e(go); y += (ty - y) * e(go) }
+      else { const a = i * 2.4, r = 260 + (i % 3) * 60; x += (sx + Math.cos(a) * r - x) * e(u / 1.4); y += (sy + Math.sin(a) * r * 0.45 - y) * e(u / 1.4) }
+      if (go >= 1) {
+        eaten.add(k)
+        const chew = Math.floor(b * 6 + i) % 2
+        const my = y - 32 * S + chew * S, mx = x - 2 * S
+        actors.push({ y, draw: () => { spr(ctx, 'm_roar', x, y + chew * S, false); drawPart(ctx, p.name, mx + (chew ? S : -S), my + 3 * S, Math.PI / 2 + i); mouthBlood(ctx, mx, my + 2 * S, b, i) } })
+        return
+      }
+      name = Math.floor(u * 9 + i) % 2 ? 'm_run1' : 'm_run2'
+      actors.push({ y, draw: () => spr(ctx, name, x, y, x > tx) })
+      return
+    }
+    // el resto rodea al esquiador
+    const a = i * 2.399, ring = 1 + (i % 4)
+    const tx = sx + Math.cos(a) * (190 + ring * 90), ty = sy - 40 + Math.sin(a) * (70 + ring * 55)
+    x += (tx - x) * e((u - (i % 7) * 0.05) / 1.6); y += (ty - y) * e((u - (i % 7) * 0.05) / 1.6)
+    if (u > 1.6) name = Math.floor(u * 4 + i) % 2 ? 'm_wave' : 'm_roar'
+    actors.push({ y, draw: () => spr(ctx, name, x, y, x > sx) })
+  })
+  // el esquiador antes del zarpazo
+  if (u < FEAST_GRAB) actors.push({ y: sy, draw: () => spr(ctx, u < 0.4 ? 'ouch' : 'sit', sx, sy, false) })
+  // partes: en el aire o en el suelo (hasta que alguien se las come)
+  if (b > 0) parts.forEach(p => {
+    if (eaten.has(p.k) || p.k === 0) return
+    const f = () => drawPart(ctx, p.name, p.x, p.y, p.spin)
+    if (p.landed) ground.push(f); else air.push(() => {
+      f(); ctx.fillStyle = '#c00000'
+      for (let t = 1; t < 4; t++) ctx.fillRect(Math.round(p.x / S) * S - t * S * Math.sign(p.spin || 1), Math.round(p.y / S) * S + t * 2 * S, S, S)
+    })
+  })
+  ground.forEach(f => f())
+  actors.sort((a, b2) => a.y - b2.y).forEach(a => a.draw())
+  air.forEach(f => f())
+}
+
 /* ─────────── la cara (estilo Doom) sobre el icono original ─────────── */
 const SKIN = '#a5a5a5', SKIN_D = '#828282', K = '#000000'
 function drawFace(g, t) {
@@ -169,7 +306,8 @@ function drawFace(g, t) {
   P(22, 9 - tic, 2, 1, K); P(24, 10 - tic, 2, 1, K)
   // ojo bajo las gafas: mira arriba y a los lados, parpadea
   P(18, 16, 6, 2, SKIN)
-  if (g.crash) { px(f, 19, 16, K); px(f, 21, 16, K); px(f, 20, 17, K); px(f, 19, 18, K); px(f, 21, 18, K) }
+  const dead = g.mode === 'feast'
+  if (g.crash || dead) { px(f, 19, 16, K); px(f, 21, 16, K); px(f, 20, 17, K); px(f, 19, 18, K); px(f, 21, 18, K) }
   else if ((t % 2.7) < 0.1) P(18, 17, 5, 1, K)
   else {
     P(18, 16, 5, 2, '#ffffff'); px(f, 17, 16, K); px(f, 23, 16, K)
@@ -179,11 +317,15 @@ function drawFace(g, t) {
   }
   // boca en loop
   P(16, 21, 9, 3, SKIN); P(16, 23, 9, 1, SKIN_D)
-  const m = g.crash ? 0 : g.jump > 0 ? 3 : Math.floor(t * (4 + panic * 4)) % 4
+  const m = g.crash || dead ? 0 : g.jump > 0 ? 3 : Math.floor(t * (4 + panic * 4)) % 4
   if (m === 0) { P(18, 21, 5, 3, K); P(19, 22, 3, 1, '#800000') }
   else if (m === 1) { for (let i = 0; i < 7; i++) px(f, 17 + i, 22 + (i % 2), K) }
   else if (m === 2) { P(17, 21, 7, 3, K); P(18, 22, 5, 1, '#ffffff'); px(f, 20, 22, K) }
   else { P(19, 21, 3, 3, K); px(f, 20, 22, '#800000') }
+  if (dead && g.feast > FEAST_BURST) {
+    const n = Math.min(26, Math.floor((g.feast - FEAST_BURST) * 30))
+    for (let k = 0; k < n; k++) { const h = hash(k * 41 + 9); P(4 + h % 26, 6 + (h >>> 8) % 24, 1 + (h >>> 3) % 2, 1 + (h >>> 5) % 2, k % 3 ? '#d00000' : '#800000') }
+  }
   // gotas de sudor
   const s1 = (t * 0.9) % 1, s2 = (t * 0.9 + 0.5) % 1
   P(27, 17 + Math.round(s1 * 6), 1, 2, '#00ffff')
@@ -196,14 +338,22 @@ function drawGame(ctx, g, time) {
   ctx.beginPath(); ctx.rect(8, 46, 1064, 1386); ctx.clip()
   // temblor: crece con la horda
   const surge = g.elapsed > HORDE_HOLD ? Math.min(1, (g.elapsed - HORDE_HOLD) / 8) : 0
-  const amp = g.mode === 'skiing' ? Math.min(1, g.elapsed / 2) * (2 + 5 * surge) : 0
+  let amp = g.mode === 'skiing' || g.mode === 'feast' ? Math.min(1, g.elapsed / 2) * (2 + 5 * surge) : 0
+  if (g.mode === 'feast') { const b = g.feast - FEAST_BURST; if (b > 0 && b < 0.6) amp += 14 * (1 - b / 0.6) }
   ctx.translate(Math.round(Math.sin(g.elapsed * 61) * amp / 2) * 2, Math.round(Math.cos(g.elapsed * 47) * amp / 2) * 2)
   const sx = g.x * UX, sy = SKIER_Y * UY
   const toX = x => sx + (x - g.x) * S, toY = wy => sy + (wy - g.distance) * S
   ctx.save()
   const ay = 640 // el zoom se centra entre la horda y el esquiador
-  ctx.translate(sx, ay); ctx.scale(zoom, zoom); ctx.translate(-sx, -ay)
-  const yTop = ay + (46 - ay) / zoom, yBot = ay + (1440 - ay) / zoom
+  // en el festín la cámara se abre y centra la escena
+  let z = zoom, shX = 0, shY = 0
+  if (g.mode === 'feast') {
+    const k = 1 - Math.pow(1 - Math.min(1, g.feast / 1.1), 3)
+    z = zoom + (Math.min(zoom, 1.3) - zoom) * k
+    shX = (540 - sx) * k; shY = (800 - (ay + (sy - ay) * z)) * k
+  }
+  ctx.translate(sx + shX, ay + shY); ctx.scale(z, z); ctx.translate(-sx, -ay)
+  const yTop = ay + (46 - ay - shY) / z, yBot = ay + (1440 - ay - shY) / z
   const top = g.distance + (yTop - sy) / S - 10, bottom = g.distance + (yBot - sy) / S + 10
   for (let r = Math.floor(top / WAVE_GAP) - 1; r * WAVE_GAP < bottom; r++) {
     for (const w of waves(r)) {
@@ -218,8 +368,10 @@ function drawGame(ctx, g, time) {
     if (y > yBot + 30) break
     tile(ctx, o.tile, toX(o.x), y)
   }
-  for (const m of horde(g)) spr(ctx, m.name, m.x * UX, m.y * UY, m.flip)
-  if (g.mode === 'caught' || g.mode === 'over') {
+  if (g.mode === 'feast') drawFeast(ctx, g, sx, sy)
+  else for (const m of horde(g)) spr(ctx, m.name, m.x * UX, m.y * UY, m.flip)
+  if (g.mode === 'feast') {
+  } else if (g.mode === 'caught' || g.mode === 'over') {
     tile(ctx, catchFrame(g.catchTime), sx, sy)
   } else {
     const lift = Math.round(22 * Math.sin(Math.PI * Math.max(0, g.jump) / g.jumpLen)) * S
@@ -244,7 +396,7 @@ function drawGame(ctx, g, time) {
   // ventanita de la cara
   drawFace(g, time)
   const [fx, fy, fw, fh] = FACE
-  const jit = g.mode === 'skiing' ? Math.round(Math.sin(time * 40) * Math.min(1, hordeCount(g.elapsed) / 30)) * 6 : 0
+  const jit = g.mode === 'skiing' || g.mode === 'feast' ? Math.round(Math.sin(time * 40) * Math.min(1, hordeCount(g.elapsed) / 30)) * 6 : 0
   ctx.fillStyle = '#000'; ctx.fillRect(fx - 4, fy - 4, fw + 8, fh + 8)
   ctx.save(); ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip()
   ctx.drawImage(face.canvas, fx + jit, fy, fw, fh)

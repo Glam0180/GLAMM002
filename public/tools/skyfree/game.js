@@ -12,7 +12,7 @@ export const hash = n => {
 
 export function newGame(mode = 'desktop') {
   return { mode, elapsed: 0, opening: 0, x: 200, vx: 0, distance: 0, speed: 0,
-    crash: 0, jump: 0, style: 0, catchTime: 0, lastHit: -1, inset: false, facing: 0, trick: 0, jumpLen: JUMP }
+    crash: 0, jump: 0, style: 0, catchTime: 0, lastHit: -1, inset: false, facing: 0, trick: 0, jumpLen: JUMP, feast: 0 }
 }
 
 // Cada fila tiene una posición estable: el video y la partida en vivo comparten la pista.
@@ -84,6 +84,7 @@ export function horde(g) {
     out.push({
       x: startX + (s.x - startX) * e + (sway + follow) * e,
       y: -20 + (s.y + 20) * e + (surge - bob + lunge) * e,
+      idx: i,
       name: MONSTERS[i % 3][Math.floor(run / 2) % 2],
       flip: (i * 7 + 3) % 5 < 2
     })
@@ -97,6 +98,7 @@ export function advance(g, input) {
     if (g.opening >= OPEN_TIME) g.mode = 'skiing'
     return
   }
+  if (g.mode === 'feast') { g.feast += STEP; g.elapsed += STEP; return }
   if (g.mode !== 'skiing') return
   if (input.auto) { const a = autopilot(g); input = { ...input, axis: 0, target: a.target, jump: input.jump || a.jump } }
   g.elapsed += STEP
@@ -145,4 +147,12 @@ export function autopilot(g) {
     if (dy > 0 && dy < 18 && Math.abs(g.x - o.x) < 16) jump = true
   }
   return { target: clamp(want, 28, 372), jump }
+}
+
+/* ─────────── Triple clic: la horda lo alcanza ─────────── */
+export const FEAST_GRAB = 0.8, FEAST_BURST = 1.0
+export function startFeast(g) {
+  if (g.mode !== 'skiing') return false
+  g.mode = 'feast'; g.feast = 0; g.speed = 0; g.jump = 0; g.crash = 0; g.vx = 0
+  return true
 }

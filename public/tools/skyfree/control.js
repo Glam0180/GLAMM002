@@ -1,4 +1,4 @@
-import { advance, newGame, STEP } from './game.js'
+import { advance, newGame, STEP, startFeast } from './game.js'
 import { render, loadDesktop, bounds, chromeHit, inContent, setZoom } from './scene.js'
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
@@ -23,7 +23,7 @@ let state = newGame()
 let playing = true, exporting = false, previous = null, accumulator = 0
 const keys = new Set()
 let target = null, jump = false
-let auto = true, lastManual = -1e9
+let auto = true, lastManual = -1e9, clicks = []
 const manual = () => { lastManual = performance.now() }
 const replay = new Array(480)
 let recorded = 0
@@ -106,6 +106,10 @@ canvas.onpointerdown = e => {
   }
   if (!inContent(x, y)) return
   if (state.mode === 'over') { reset('opening'); return }
+  // triple clic = la horda lo alcanza
+  const t = performance.now()
+  clicks = clicks.filter(c => t - c < 650); clicks.push(t)
+  if (clicks.length >= 3 && state.mode === 'skiing') { clicks = []; startFeast(state); resetInput(); return }
   if (playing && state.mode === 'skiing') {
     target = x
     jump = true
