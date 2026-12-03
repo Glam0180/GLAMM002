@@ -173,7 +173,7 @@ function exportFrames() {
 }
 
 GlamRec.montar({contenedor:$('recSlot'),clase:'cam-btn',nombre:'skyfree',manual:false,
-  ancho:RW,alto:RH,aspecto:RW/RH,dibujar(ctx,w,h){ctx.drawImage(canvas,0,0,w,h)},
+  ancho:RW,alto:RH,aspecto:RW/RH,zonaCursor:()=>$('sketch-holder'),dibujar(ctx,w,h){ctx.drawImage(canvas,0,0,w,h)},
   alIniciar(){ $('bLoop').disabled=true },alTerminar(){ $('bLoop').disabled=false }})
 $('bLoop').onclick=async()=>{
   if(exporting) return

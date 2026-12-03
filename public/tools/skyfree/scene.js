@@ -47,8 +47,8 @@ function arcCanvas(w, h) {
   return c.canvas
 }
 let arcs, chrome, hud, ava, face
-const FACE = [872, 1232, 192, 192] // cuadrado de la cara, px de lienzo
-let zoom = 1
+const FACE = [808, 1168, 256, 256] // cuadrado de la cara, px de lienzo
+let zoom = 1.7
 export function setZoom(z) { zoom = z }
 
 function buildChrome() {
