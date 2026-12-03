@@ -1,7 +1,11 @@
-import { render, defaults, palette } from './scene.js'
-const rilley=new FontFace('Rilley','url(/fonts/rilley.otf)')
-await rilley.load()
-document.fonts.add(rilley)
+import { render, defaults, palette, worldFonts } from './scene.js'
+const fonts=[new FontFace('Rilley','url(/fonts/rilley.otf)'),new FontFace('Yellowtail','url(/fonts/yellowtail.woff2)'),new FontFace('Anton','url(/fonts/anton.woff2)')]
+await Promise.all(fonts.map(font=>font.load()))
+fonts.forEach(font=>document.fonts.add(font))
+// Autography es opcional: si el archivo no está, su botón queda desactivado y se usa SCRIPT.
+const autography=new FontFace('Autography','url(/fonts/autography.otf)')
+const hasAutography=await autography.load().then(()=>{document.fonts.add(autography);return true},()=>false)
+const fontForWorld=worldFonts.map(font=>font===1 && hasAutography ? 3 : font)
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -18,8 +22,23 @@ function fitStage(){
   viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
 addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
 const settings = { ...defaults }
+if(hasAutography && settings.tickerFont===1) settings.tickerFont=3
 const canvas = $('poster')
 const context = canvas.getContext('2d', { alpha: false })
+context.imageSmoothingEnabled=true; context.imageSmoothingQuality='high'
+// Exportación con supersampling: cada cuadro se pinta al doble y se reduce a 1080×1440.
+const SS=2
+let hiCanvas=null, hiContext=null
+function renderExportFrame(t,params){
+  if(!hiCanvas){
+    hiCanvas=document.createElement('canvas');hiCanvas.width=RW*SS;hiCanvas.height=RH*SS
+    hiContext=hiCanvas.getContext('2d',{alpha:false})
+  }
+  render(hiContext,t,params)
+  context.save();context.setTransform(1,0,0,1,0,0)
+  context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high'
+  context.drawImage(hiCanvas,0,0,RW,RH);context.restore()
+}
 const groups = [
   ['Lente y proyección', [
     ['focalMM','Distancia focal · equiv. 35 mm',8,140,.1],
@@ -35,14 +54,20 @@ const groups = [
     ['camX','Posición lateral',-5,5,.05],['sway','Balanceo por loop',0,4,.05],
     ['spins','Vueltas por loop',-2,2,1]]],
   ['Ticker · POR AMARTE', [
-    ['tickerSize','Tamaño de letra',64,300,1],['tickerY','Altura en el cielo (%)',12,100,1],
+    ['tickerSize','Tamaño de letra',64,300,1],['tickerArch','Arco · solo BLOQUE',0,1,.01],['tickerY','Altura en el cielo (%)',12,100,1],
     ['tickerWidth','Ancho de letra (×)',.5,2.5,.05],['tickerHeight','Alto de letra (×)',.5,3,.05],['tickerWeight','Grosor del trazo (%)',0,12,.25],
     ['tickerOffset','Desplazamiento (%)',-100,100,1],['tickerSpeed','Recorridos por loop',0,4,1],
     ['echoes','Cantidad de ecos',0,12,1],['echoGap','Separación de ecos',0,22,.5],
-    ['echoFade','Opacidad de ecos',0,1,.01]]],
+    ['echoFade','Opacidad de ecos',0,1,.01],
+    ['sparkles','Destellos alrededor',0,32,1],['sparkleSize','Tamaño de destellos',.3,2.5,.05]]],
   ['Campo', [['beats','Ciclos de color por loop',0,6,1],['disco','Pulso disco por flor',0,1,.01],['density','Densidad de flores',.35,1.5,.05],['size','Tamaño de margaritas',.65,1.45,.05],
     ['wind','Brisa',0,1,.05],['noise','Ruido en sombras',0,1,.05]]],
-  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
+  ['Montañas', [['ridgeHeight','Altura (×)',0,2.5,.05],['ridgeCount','Cantidad de picos',2,16,1],
+    ['ridgeWidth','Ancho de cada pico',.2,1,.01],['ridgeHue','Tono (°)',-180,180,1],['ridgeLight','Luz',-40,20,1]]],
+  ['Imagen', [['saturation','Saturación',0,2,.01],['curve','Curvas · contraste en S',-1,1,.01],['brightness','Brillo',.5,1.5,.01],['grain','Grano de impresión',0,1,.01]]],
+  ['Cielo y color', [['clouds','Nubes ASCII',0,1,.05],['horizonGlow','Azul claro del horizonte',0,1,.01],
+    ['sunX','Posición X del sol (%)',-60,60,.5],['sunRise','Posición Y del sol',-1,2,.01],
+    ['meteors','Estrellas fugaces',0,16,1],['meteorLength','Largo de las estelas (×)',.3,2.5,.05],['sunSize','Tamaño del sol (×)',.4,2.2,.05],['hue','Tríada · cielo / suelo / flores (°)',0,359,1]]]
 ]
 const focalFromFov=fov=>18/Math.tan(fov*Math.PI/360)
 const fovFromFocal=mm=>2*Math.atan(18/mm)*180/Math.PI
@@ -106,6 +131,49 @@ for (const [section,controls] of groups) {
     $('sliders').append(row)
   }
 }
+const styleHead=document.createElement('div')
+styleHead.className='y-sec';styleHead.textContent='Estética'
+const styleRow=document.createElement('div')
+styleRow.className='y-btns'
+const styleButtons=[['CLÁSICO',0],['AFICHE',1]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.style=value;paintStyle()}
+  styleRow.append(button)
+  return [button,value]
+})
+function paintStyle(){for(const [button,value] of styleButtons)button.setAttribute('aria-pressed',String(settings.style===value))}
+paintStyle()
+$('sliders').before(styleHead,styleRow)
+// Tipografía del ticker: la de Rilley en mayúsculas o el rotulado script con halo y destellos.
+const fontRow=document.createElement('div')
+fontRow.className='y-btns cuatro'
+const fontButtons=[['RILLEY',0],['SCRIPT',1],['BLOQUE',2],['AUTOGRAPHY',3]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.tickerFont=value;paintFont()}
+  if(value===3 && !hasAutography){button.disabled=true;button.title='Falta /fonts/autography.otf'}
+  fontRow.append(button)
+  return [button,value]
+})
+function paintFont(){for(const [button,value] of fontButtons)button.setAttribute('aria-pressed',String(settings.tickerFont===value))}
+paintFont()
+document.getElementById('pradera-tickerSize').closest('label').before(fontRow)
+// Mundos de color: solo cambian la paleta, las formas quedan iguales.
+const worldRow=document.createElement('div')
+worldRow.className='y-btns tres mundo'
+const worldButtons=[['BASE',0],['1',1],['2',2]].map(([label,value])=>{
+  const button=document.createElement('button')
+  button.className='cam-btn';button.textContent=label
+  button.onclick=()=>{settings.world=value;settings.tickerFont=fontForWorld[value];paintWorld();paintFont()}
+  worldRow.append(button)
+  return [button,value]
+})
+function paintWorld(){for(const [button,value] of worldButtons)button.setAttribute('aria-pressed',String(settings.world===value))}
+paintWorld()
+const worldLabel=document.createElement('div')
+worldLabel.className='y-tlab';worldLabel.textContent='Mundo de color'
+document.getElementById('pradera-hue').closest('label').after(worldLabel,worldRow)
 const resetCamera=document.createElement('button')
 resetCamera.className='cam-btn'
 resetCamera.textContent='RESTABLECER CÁMARA'
@@ -144,9 +212,10 @@ $('bLoop').onclick=async()=>{
   try {
     if(!window.VideoEncoder) throw Error('Para exportar MP4 abre la herramienta en Chrome o Edge.')
     let config
-    for(const codec of ['avc1.640033','avc1.4D0033','avc1.420033']) {
-      const candidate={codec,width:RW,height:RH,framerate:fps,bitrate:40e6,avc:{format:'avc'}}
-      if((await VideoEncoder.isConfigSupported(candidate)).supported){ config=candidate;break }
+    // Máxima calidad que acepte el equipo: perfil High y el bitrate más alto disponible.
+    search: for(const bitrate of [80e6,60e6,40e6]) for(const codec of ['avc1.640033','avc1.4D0033','avc1.420033']) {
+      const candidate={codec,width:RW,height:RH,framerate:fps,bitrate,bitrateMode:'variable',latencyMode:'quality',avc:{format:'avc'}}
+      if((await VideoEncoder.isConfigSupported(candidate)).supported){ config=candidate;break search }
     }
     if(!config) throw Error('H.264 no está disponible. Puedes usar GRABAR.')
     const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),
@@ -156,7 +225,7 @@ $('bLoop').onclick=async()=>{
     for(let i=0;i<total;i++) {
       if(failure) throw failure
       const t=i/total
-      render(context,t,params)
+      renderExportFrame(t,params)
       const video=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)})
       try { encoder.encode(video,{keyFrame:i%fps===0}) } finally { video.close() }
       if(encoder.encodeQueueSize>6) await encoder.flush()
@@ -170,7 +239,7 @@ $('bLoop').onclick=async()=>{
     const a=document.createElement('a'), url=URL.createObjectURL(new Blob([muxer.target.buffer],{type:'video/mp4'}))
     a.href=url;a.download='pradera-'+params.duration+'s.mp4';a.click()
     setTimeout(()=>URL.revokeObjectURL(url),60000)
-    status('MP4 listo · '+total+' cuadros · 1080×1440')
+    status('MP4 listo · '+total+' cuadros · 1080×1440 (render 2×) · '+Math.round(config.bitrate/1e6)+' Mbps')
   } catch(e) { status(e.message) }
   finally {
     if(encoder && encoder.state!=='closed') encoder.close()
