@@ -1,6 +1,7 @@
 import { SKIER_Y, OPEN_TIME, obstacle, catchFrame } from './game.js'
 
 const images = {}
+const SLOPE_ZOOM = 2
 export async function loadDesktop() {
   await Promise.all(['desktop', 'skifree', 'window', 'sprites'].map(async name => {
     const img = new Image()
@@ -29,6 +30,10 @@ function drawGame(c, g) {
   c.beginPath()
   c.rect(4, 23, 391, 507)
   c.clip()
+  // Zoom around the skier's boots so the pointer still targets the same screen X.
+  c.translate(g.x, SKIER_Y)
+  c.scale(SLOPE_ZOOM, SLOPE_ZOOM)
+  c.translate(-g.x, -SKIER_Y)
   const first = Math.max(-4, Math.floor((g.distance - SKIER_Y - 154) / 82))
   for (let row = first; ; row++) {
     const o = obstacle(row)
@@ -48,8 +53,12 @@ function drawGame(c, g) {
       c.fillStyle = '#bababa'
       c.fillRect(Math.round(g.x) - 6, SKIER_Y, 14, 2)
     }
-    const pose = Math.abs(g.vx) < 22 && !g.crash ? 20 : 13
-    sprite(c, pose, g.x, SKIER_Y - lift, g.vx < -22, g.crash ? -1.3 : g.vx / 1100)
+    if (g.crash) {
+      sprite(c, 13, g.x, SKIER_Y, g.vx < 0, -1.3)
+    } else {
+      // Lean into the turn while keeping the frontal skiing pose.
+      sprite(c, 20, g.x, SKIER_Y - lift, false, g.vx / 1100)
+    }
   }
   c.restore()
   c.fillStyle = '#000'
