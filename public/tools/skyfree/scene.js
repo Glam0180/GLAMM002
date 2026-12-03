@@ -1,5 +1,5 @@
 import { SKIER_Y, OPEN_TIME, obstacle, waves, WAVE_GAP, catchFrame, horde, hordeCount, hash, HORDE_HOLD } from './game.js'
-import { makeBuf, R, px, win, txt, sunken, ln, disc, ellipse } from './pixel.js'
+import { makeBuf, R, px, win, txt, ln, disc } from './pixel.js'
 import { buildDesktop, drawDesktop, ICON_DEV } from './desktop.js'
 
 const images = {}
@@ -46,8 +46,10 @@ function arcCanvas(w, h) {
   }
   return c.canvas
 }
-let arcs, chrome, hud, ava, face, faceWin
-const FACE_WIN = [8, 598, 96, 114] // en el espacio 540×720 de la ventana
+let arcs, chrome, hud, ava, face
+const FACE = [872, 1232, 192, 192] // cuadrado de la cara, px de lienzo
+let zoom = 1
+export function setZoom(z) { zoom = z }
 
 function buildChrome() {
   arcs = [[16, 3], [22, 4], [28, 5]].map(([w, h]) => arcCanvas(w, h))
@@ -57,11 +59,7 @@ function buildChrome() {
   chrome = c.canvas
   hud = makeBuf(200, 90)
   ava = makeBuf(266, 120)
-  face = makeBuf(40, 40)
-  const f = makeBuf(FACE_WIN[2], FACE_WIN[3])
-  win(f, 0, 0, FACE_WIN[2], FACE_WIN[3], 'CARA', { btns: 'c', icon: (c, x, y) => c.drawImage(images.skifree, x, y, 16, 16) })
-  sunken(f, 4, 23, FACE_WIN[2] - 8, FACE_WIN[3] - 27, '#000000')
-  faceWin = f.canvas
+  face = makeBuf(32, 32)
 }
 
 function tile(ctx, t, x, y, flip = false) {
@@ -156,41 +154,40 @@ function drawSpeed(ctx, g, sx, sy) {
   }
 }
 
-/* ─────────── la cara (estilo Doom) ─────────── */
+/* ─────────── la cara (estilo Doom) sobre el icono original ─────────── */
+const SKIN = '#a5a5a5', SKIN_D = '#828282', K = '#000000'
 function drawFace(g, t) {
-  const f = face, K = '#000000'
+  const f = face
   const P = (x, y, w, h, col) => R(f, x, y, w, h, col)
   const panic = Math.min(1, hordeCount(g.elapsed) / 30)
-  P(0, 0, 40, 40, '#3c3428')
-  P(6, 34, 28, 6, '#1030c0'); P(9, 33, 22, 2, '#1838f0'); P(16, 31, 8, 3, '#8a9aaa')
-  ellipse(f, 20, 24, 10, 10, '#b8c8d8'); P(27, 19, 2, 10, '#9aaabb'); P(13, 32, 14, 1, '#8a9aaa')
-  P(29, 15, 4, 12, '#202020')
-  ellipse(f, 20, 11, 12, 6, '#e01010'); P(4, 8, 10, 5, '#e01010'); P(9, 15, 22, 1, '#900000')
-  P(11, 6, 14, 2, '#ff4a3a'); disc(f, 4, 12, 3, '#ffffff'); px(f, 3, 11, '#c8d0e0')
-  P(9, 12, 23, 4, '#108a10'); P(10, 13, 9, 2, '#30e030'); P(21, 13, 9, 2, '#30e030'); P(12, 13, 3, 1, '#ffffff'); P(23, 13, 2, 1, '#ffffff')
+  P(0, 0, 32, 32, '#3c3428')
+  f.drawImage(images.skifree, 0, 0)
+  // cejas de preocupación sobre las gafas (punta interior arriba), con tic
   const tic = (Math.floor(t * 7) % 5 === 0 ? 1 : 0) + (panic > 0.6 && Math.floor(t * 12) % 2 ? 1 : 0)
-  P(12, 20 - tic, 2, 1, K); P(14, 19 - tic, 2, 1, K); P(16, 18 - tic, 2, 1, K)
-  P(23, 18 - tic, 2, 1, K); P(25, 19 - tic, 2, 1, K); P(27, 20 - tic, 2, 1, K)
-  const blink = (t % 2.7) < 0.1
-  if (g.crash) {
-    for (const ex of [13, 23]) { ln(f, ex, 21, ex + 3, 24, K); ln(f, ex + 3, 21, ex, 24, K) }
-  } else if (blink) {
-    P(13, 23, 4, 1, K); P(23, 23, 4, 1, K)
-  } else {
-    const big = g.jump > 0 ? 1 : 0
-    P(13, 21 - big, 4, 3 + big, '#ffffff'); P(23, 21 - big, 4, 3 + big, '#ffffff')
-    const look = Math.min(2, Math.max(0, Math.round(Math.sin(t * 2.6) * 1.2 + 1))), up = Math.sin(t * 1.3) > -0.2 ? 0 : 1
-    P(13 + look, 21 + up, 2, 2, K); P(23 + look, 21 + up, 2, 2, K)
+  P(14, 10, 12, 1, SKIN)
+  P(14, 10 - tic, 2, 1, K); P(16, 9 - tic, 2, 1, K)
+  P(22, 9 - tic, 2, 1, K); P(24, 10 - tic, 2, 1, K)
+  // ojo bajo las gafas: mira arriba y a los lados, parpadea
+  P(18, 16, 6, 2, SKIN)
+  if (g.crash) { px(f, 19, 16, K); px(f, 21, 16, K); px(f, 20, 17, K); px(f, 19, 18, K); px(f, 21, 18, K) }
+  else if ((t % 2.7) < 0.1) P(18, 17, 5, 1, K)
+  else {
+    P(18, 16, 5, 2, '#ffffff'); px(f, 17, 16, K); px(f, 23, 16, K)
+    const look = Math.min(3, Math.max(0, Math.round(Math.sin(t * 2.6) * 1.6 + 1.5)))
+    P(18 + look, Math.sin(t * 1.3) > -0.2 ? 16 : 17, 2, 1, K)
+    if (g.jump > 0) P(18, 15, 5, 1, '#ffffff')
   }
-  P(20, 24, 1, 3, '#8a9aaa'); P(19, 27, 2, 1, '#8a9aaa')
+  // boca en loop
+  P(16, 21, 9, 3, SKIN); P(16, 23, 9, 1, SKIN_D)
   const m = g.crash ? 0 : g.jump > 0 ? 3 : Math.floor(t * (4 + panic * 4)) % 4
-  if (m === 0) { P(17, 28, 6, 5, K); P(18, 29, 4, 3, '#600000'); P(19, 31, 2, 1, '#e04040') }
-  else if (m === 1) { for (let i = 0; i < 8; i++) P(16 + i, 29 + (i % 2), 1, 1, K); P(16, 31, 1, 1, K); P(23, 31, 1, 1, K) }
-  else if (m === 2) { P(15, 28, 10, 4, K); P(16, 29, 8, 2, '#ffffff'); P(18, 29, 1, 2, K); P(21, 29, 1, 2, K) }
-  else { P(18, 27, 4, 6, K); P(19, 28, 2, 4, '#600000') }
+  if (m === 0) { P(18, 21, 5, 3, K); P(19, 22, 3, 1, '#800000') }
+  else if (m === 1) { for (let i = 0; i < 7; i++) px(f, 17 + i, 22 + (i % 2), K) }
+  else if (m === 2) { P(17, 21, 7, 3, K); P(18, 22, 5, 1, '#ffffff'); px(f, 20, 22, K) }
+  else { P(19, 21, 3, 3, K); px(f, 20, 22, '#800000') }
+  // gotas de sudor
   const s1 = (t * 0.9) % 1, s2 = (t * 0.9 + 0.5) % 1
-  P(30, 17 + Math.round(s1 * 11), 2, 2, '#60c0ff'); px(f, 30, 16 + Math.round(s1 * 11), '#a8e0ff')
-  if (panic > 0.3) { P(10, 18 + Math.round(s2 * 10), 2, 2, '#60c0ff'); px(f, 10, 17 + Math.round(s2 * 10), '#a8e0ff') }
+  P(27, 17 + Math.round(s1 * 6), 1, 2, '#00ffff')
+  if (panic > 0.3) P(14, 15 + Math.round(s2 * 6), 1, 2, '#00ffff')
 }
 
 function drawGame(ctx, g, time) {
@@ -203,7 +200,11 @@ function drawGame(ctx, g, time) {
   ctx.translate(Math.round(Math.sin(g.elapsed * 61) * amp / 2) * 2, Math.round(Math.cos(g.elapsed * 47) * amp / 2) * 2)
   const sx = g.x * UX, sy = SKIER_Y * UY
   const toX = x => sx + (x - g.x) * S, toY = wy => sy + (wy - g.distance) * S
-  const top = g.distance - sy / S - 10, bottom = g.distance + (1440 - sy) / S + 10
+  ctx.save()
+  const ay = 640 // el zoom se centra entre la horda y el esquiador
+  ctx.translate(sx, ay); ctx.scale(zoom, zoom); ctx.translate(-sx, -ay)
+  const yTop = ay + (46 - ay) / zoom, yBot = ay + (1440 - ay) / zoom
+  const top = g.distance + (yTop - sy) / S - 10, bottom = g.distance + (yBot - sy) / S + 10
   for (let r = Math.floor(top / WAVE_GAP) - 1; r * WAVE_GAP < bottom; r++) {
     for (const w of waves(r)) {
       const a = arcs[w.size]
@@ -214,11 +215,10 @@ function drawGame(ctx, g, time) {
   for (let row = Math.max(-4, Math.floor((top - 154) / 82)); ; row++) {
     const o = obstacle(row)
     const y = toY(o.worldY)
-    if (y > 1440 + 30) break
+    if (y > yBot + 30) break
     tile(ctx, o.tile, toX(o.x), y)
   }
   for (const m of horde(g)) spr(ctx, m.name, m.x * UX, m.y * UY, m.flip)
-  if (g.mode !== 'opening') drawAvalanche(ctx, g)
   if (g.mode === 'caught' || g.mode === 'over') {
     tile(ctx, catchFrame(g.catchTime), sx, sy)
   } else {
@@ -227,6 +227,8 @@ function drawGame(ctx, g, time) {
     const [name, flip] = pose(g)
     spr(ctx, name, sx, sy - lift, flip)
   }
+  ctx.restore()
+  if (g.mode !== 'opening') drawAvalanche(ctx, g)
   ctx.restore()
   // marcador
   const h = hud
@@ -241,11 +243,11 @@ function drawGame(ctx, g, time) {
   ctx.drawImage(h.canvas, 0, 0, 200, 90, 698, 48, 400, 180)
   // ventanita de la cara
   drawFace(g, time)
-  const [fx, fy, fw, fh] = FACE_WIN
-  ctx.drawImage(faceWin, fx * 2, fy * 2, fw * 2, fh * 2)
-  const jit = g.mode === 'skiing' ? Math.round(Math.sin(time * 40) * Math.min(1, hordeCount(g.elapsed) / 30)) * 4 : 0
-  ctx.save(); ctx.beginPath(); ctx.rect((fx + 6) * 2, (fy + 25) * 2, (fw - 12) * 2, (fh - 31) * 2); ctx.clip()
-  ctx.drawImage(face.canvas, (fx + 8) * 2 + jit, (fy + 27) * 2, 160, 160)
+  const [fx, fy, fw, fh] = FACE
+  const jit = g.mode === 'skiing' ? Math.round(Math.sin(time * 40) * Math.min(1, hordeCount(g.elapsed) / 30)) * 6 : 0
+  ctx.fillStyle = '#000'; ctx.fillRect(fx - 4, fy - 4, fw + 8, fh + 8)
+  ctx.save(); ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip()
+  ctx.drawImage(face.canvas, fx + jit, fy, fw, fh)
   ctx.restore()
 }
 

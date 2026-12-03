@@ -1,5 +1,5 @@
 import { advance, newGame, STEP } from './game.js'
-import { render, loadDesktop, bounds, chromeHit, inContent } from './scene.js'
+import { render, loadDesktop, bounds, chromeHit, inContent, setZoom } from './scene.js'
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -69,6 +69,14 @@ function updatePace() {
 }
 pace.oninput = updatePace
 updatePace()
+const zoom = $('zoom')
+function updateZoom() {
+  $('zoomValue').value = zoom.value + '%'
+  zoom.style.setProperty('--val', (zoom.value - 75) / 125 * 100 + '%')
+  setZoom(zoom.value / 100)
+}
+zoom.oninput = updateZoom
+updateZoom()
 function position(e) {
   const rect = canvas.getBoundingClientRect()
   const [x,y,w,h] = bounds(state)
