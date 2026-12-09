@@ -1,5 +1,17 @@
 export const TOOLS = [
   {
+    id: 'bus',
+    slug: 'bus',
+    name: 'Bus',
+    description: 'El Envigado 016 recorre el valle entre casas, árboles y nubes. Póster animado en loop.',
+    category: 'interaction',
+    status: 'live',
+    tech: ['WebGL', 'WebCodecs'],
+    path: '/tools/bus',
+    index: '022',
+    thumbnail: '/tool-thumbnails/bus.webp',
+  },
+  {
     id: 'skyfree',
     slug: 'skyfree',
     name: 'Skyfree',
