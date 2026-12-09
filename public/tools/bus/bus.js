@@ -118,7 +118,37 @@ export function makeBus() {
     shape('M38 619L19 603L29 755L41 752Z','#ff705030')
     c.restore()
   }
+  // Ink and paper texture follows the curved metal panels.
+  const enamel=c.createLinearGradient(0,0,720,0)
+  enamel.addColorStop(0,'#1b243a34')
+  enamel.addColorStop(.12,'#ffffff29')
+  enamel.addColorStop(.48,'#ffffff00')
+  enamel.addColorStop(.82,'#ffffff19')
+  enamel.addColorStop(1,'#17203350')
+  c.fillStyle=enamel
+  c.fillRect(0,0,720,780)
+  const lowerGlow=c.createLinearGradient(0,390,0,690)
+  lowerGlow.addColorStop(0,'#fff6d000')
+  lowerGlow.addColorStop(.58,'#fff6d030')
+  lowerGlow.addColorStop(1,'#fff6d000')
+  c.fillStyle=lowerGlow
+  c.fillRect(0,390,720,300)
+  let seed=816
+  for(let i=0;i<27000;i++) {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const x=seed%720
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const y=seed%770
+    const rim=Math.min(x,720-x)
+    const density=y>565 ? .37 : y>420 ? .13 : .07
+    if(((seed>>>12)&255)/255 > density+(.17*Math.exp(-rim/45))) continue
+    c.fillStyle=(seed&1)?'#14203b30':'#fff9dc42'
+    c.fillRect(x,y,.65+(seed%3)*.3,.65+(seed%3)*.3)
+  }
   c.restore()
+  shape(body,null,'#142032',5)
+  shape('M24 100Q34 37 95 31Q356 -3 625 31Q680 37 687 100',null,'#fff5bf94',3)
+  shape('M27 596Q43 641 191 664Q358 695 529 664Q677 640 693 596',null,'#5b172a99',3)
   function lamp(x,y,r,colors) {
     circle(x,y+2,r+3,'#bc700c')
     circle(x,y,r+2,ink)
@@ -130,6 +160,19 @@ export function makeBus() {
     shape('M-.9 .1L-.3 -.18L.25 .83L-.57 .62Z',colors[2])
     shape('M-.3 -.18L.9 .1L.25 .83Z',colors[3])
     shape('M-.71 -.28L-.4 -.65L.1 -.67L-.27 -.42Z','#ffffffa8')
+    c.save()
+    c.beginPath()
+    c.arc(0,0,.73,0,Math.PI*2)
+    c.clip()
+    c.fillStyle='#20162655'
+    for(let row=-.65;row<.7;row+=.25) {
+      for(let col=-.65;col<.7;col+=.25) {
+        c.beginPath()
+        c.arc(col+(Math.round(row*4)%2)*.12,row,.045,0,Math.PI*2)
+        c.fill()
+      }
+    }
+    c.restore()
     c.restore()
   }
   const silver=['#686674','#c7d5da','#fdf0d5','#ffffff']
@@ -144,6 +187,21 @@ export function makeBus() {
   shape('M106 118L225 99L156 238L103 227Z','#3f5965')
   shape('M492 99L606 104L621 207L567 161Z','#405862')
   shape('M159 238L339 99L389 99L254 238Z','#304654')
+  c.save()
+  const glass=new Path2D()
+  glass.roundRect(94,95,532,148,20)
+  c.clip(glass)
+  let glassSeed=98
+  for(let i=0;i<3200;i++) {
+    glassSeed=(Math.imul(glassSeed,1664525)+1013904223)>>>0
+    const gx=glassSeed%720
+    glassSeed=(Math.imul(glassSeed,1664525)+1013904223)>>>0
+    const gy=86+glassSeed%168
+    c.fillStyle=glassSeed&1?'#c8e7e826':'#111b2d30'
+    c.fillRect(gx,gy,1,1)
+  }
+  c.restore()
+  box(92,93,536,152,21,null,'#adbdba',2)
   route('ENVIGADO',123,111,476,68)
   route('DORADO',132,203,183,24)
   route('LA PAZ',389,203,190,24)
