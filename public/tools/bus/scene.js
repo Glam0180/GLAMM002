@@ -47,11 +47,13 @@ function program(gl) {
 
 function texture(gl,unit,image) {
   gl.activeTexture(gl.TEXTURE0+unit)
-  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  const handle=gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D,handle)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+  return handle
 }
 
 export async function createRenderer(canvas) {
@@ -59,7 +61,8 @@ export async function createRenderer(canvas) {
     const font=await new FontFace(name,'url(/fonts/'+file+')').load()
     document.fonts.add(font)
   }))
-  const bus=makeBus()
+  let busZoom=91
+  let bus=makeBus(busZoom)
   const road=document.createElement('canvas')
   road.width=canvas.width
   road.height=canvas.height
@@ -67,12 +70,13 @@ export async function createRenderer(canvas) {
   const gl=canvas.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true})
   const flat=gl ? null : canvas.getContext('2d',{alpha:false})
   const uniforms={}
+  let busTexture
   function initialize() {
     const pipeline=program(gl)
     for(const name of ['road','bus','camera','phase','grain','light','saturation']) uniforms[name]=gl.getUniformLocation(pipeline,name)
     gl.uniform1i(uniforms.road,0)
     gl.uniform1i(uniforms.bus,1)
-    texture(gl,1,bus)
+    busTexture=texture(gl,1,bus)
     texture(gl,0,road)
   }
   if(gl) {
@@ -81,6 +85,15 @@ export async function createRenderer(canvas) {
     canvas.addEventListener('webglcontextrestored',initialize)
   }
   return function render(phase,settings) {
+    if(settings.zoom!==busZoom) {
+      busZoom=settings.zoom
+      bus=makeBus(busZoom)
+      if(gl) {
+        gl.activeTexture(gl.TEXTURE1)
+        gl.bindTexture(gl.TEXTURE_2D,busTexture)
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,bus)
+      }
+    }
     const t=phase*2*Math.PI
     const x=360
     const lift=settings.bounce*(1-Math.cos(6*t))*(0.8+0.2*Math.cos(2*t))
@@ -88,6 +101,7 @@ export async function createRenderer(canvas) {
     const scale=settings.zoom/100
     drawRoad(street,phase,settings)
     if(gl) {
+      gl.activeTexture(gl.TEXTURE0)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,road)
       gl.uniform3f(uniforms.camera,x,y,scale)
       gl.uniform1f(uniforms.phase,phase)
