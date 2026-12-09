@@ -7,10 +7,19 @@ export function makeBus() {
   c.scale(2,2)
   const ink = '#172237'
   const cream = '#fff2cf'
+  function posterLine() {
+    const t=c.getTransform()
+    return 1/(1.365*Math.hypot(t.a,t.b))
+  }
   function shape(path, fill, stroke, width=1) {
     const p = typeof path === 'string' ? new Path2D(path) : path
     if (fill) { c.fillStyle=fill; c.fill(p,'evenodd') }
-    if (stroke) { c.strokeStyle=stroke; c.lineWidth=width; c.stroke(p) }
+    if (stroke || fill) {
+      c.strokeStyle=stroke || ink
+      c.lineWidth=posterLine()
+      c.lineJoin='round'
+      c.stroke(p)
+    }
   }
   function box(x,y,w,h,r,fill,stroke,line) {
     const p=new Path2D()
@@ -29,7 +38,7 @@ export function makeBus() {
     const m=c.measureText(value)
     c.translate(x,y)
     c.scale(w/m.width,h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
-    if(outline) { c.lineWidth=line; c.strokeStyle=outline; c.strokeText(value,0,0) }
+    if(outline) { c.lineWidth=posterLine(); c.strokeStyle=outline; c.strokeText(value,0,0) }
     c.fillStyle=color
     c.fillText(value,0,0)
     c.restore()
@@ -214,8 +223,8 @@ export function makeBus() {
     c.rotate(-side*.37)
     c.font='48px Archivo'
     c.textAlign='center'
-    c.strokeStyle=ink;c.lineWidth=5;c.strokeText('016',0,17)
-    c.strokeStyle=cream;c.lineWidth=3;c.strokeText('016',0,15)
+    c.strokeStyle=ink;c.lineWidth=posterLine();c.strokeText('016',0,17)
+    c.strokeStyle=cream;c.lineWidth=posterLine();c.strokeText('016',0,15)
     c.translate(0,-20)
     c.fillStyle=bands(36,['#d53030','#ffe6b4','#1863a3'],[0,.38,.61,1])
     c.fillText('016',0,35)

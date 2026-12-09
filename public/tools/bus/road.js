@@ -7,6 +7,26 @@ function polygon(c, color, ...points) {
   c.closePath()
   c.fillStyle=color
   c.fill()
+  outline(c)
+}
+
+// One final poster pixel, independent of each object's perspective scale.
+function outline(c, path) {
+  const t=c.getTransform()
+  c.lineWidth=1/Math.hypot(t.a,t.b)
+  c.strokeStyle='#173344'
+  c.lineJoin='round'
+  if (path) c.stroke(path)
+  else c.stroke()
+}
+
+function paintedRect(c,color,x,y,w,h) {
+  c.fillStyle=color
+  c.fillRect(x,y,w,h)
+  const t=c.getTransform()
+  c.lineWidth=1/Math.hypot(t.a,t.b)
+  c.strokeStyle='#173344'
+  c.strokeRect(x,y,w,h)
 }
 
 // Fixed silhouettes keep the contours stable as each cloud approaches.
@@ -27,19 +47,20 @@ function cloud(c,x,y,size,index) {
   c.fillStyle=halo
   c.fillRect(-152,-152,304,304)
   const fill=c.createLinearGradient(0,-56,0,42)
-  fill.addColorStop(0,'#fffef1')
-  fill.addColorStop(.68,'#ffffed')
-  fill.addColorStop(1,'#e0ffdf')
+  fill.addColorStop(0,'#fffbc3')
+  fill.addColorStop(.68,'#fffef2')
+  fill.addColorStop(1,'#a6f5ee')
   c.fillStyle=fill
   c.fill(clouds[index%clouds.length])
+  outline(c,clouds[index%clouds.length])
   c.restore()
 }
 
 function sky(c,phase,mint) {
   const blue=c.createLinearGradient(0,0,0,360)
-  blue.addColorStop(0,'hsl('+(197-32*mint)+' 85% 72%)')
-  blue.addColorStop(.52,'hsl('+(192-39*mint)+' 95% 83%)')
-  blue.addColorStop(1,'#f2ffd0')
+  blue.addColorStop(0,'hsl('+(197-35*mint)+' 100% 68%)')
+  blue.addColorStop(.52,'hsl('+(184-35*mint)+' 100% 79%)')
+  blue.addColorStop(1,'#d3ff54')
   c.fillStyle=blue
   c.fillRect(0,0,720,460)
   // Distant clouds rise and spread out more slowly than the roadside.
@@ -61,26 +82,27 @@ function sky(c,phase,mint) {
     c.rotate(side*(.7+.42*Math.sin(phase*4*Math.PI+i)))
     c.scale(.35+age,.35+age)
     c.globalAlpha=Math.min(1,age*9)
-    c.fillStyle=i%3 ? '#00cd67' : '#a0ec04'
+    c.fillStyle=i%3 ? '#00db64' : '#d6f500'
     c.beginPath()
     c.moveTo(0,-11)
     c.quadraticCurveTo(5,0,0,11)
     c.quadraticCurveTo(-4,1,0,-11)
     c.fill()
+    outline(c)
     c.restore()
   }
-  polygon(c,'#b7f337',0,222,80,264,174,204,305,273,400,224,540,292,720,191,720,460,0,460)
-  polygon(c,'#74df28',0,284,174,204,100,296,301,349,515,316,720,191,720,460,0,460)
-  polygon(c,'#11b557',0,314,120,360,330,399,592,308,720,339,720,460,0,460)
+  polygon(c,'#e7fa21',0,222,80,264,174,204,305,273,400,224,540,292,720,191,720,460,0,460)
+  polygon(c,'#82ed18',0,284,174,204,100,296,301,349,515,316,720,191,720,460,0,460)
+  polygon(c,'#08c27b',0,314,120,360,330,399,592,308,720,339,720,460,0,460)
 }
 
 // Broad, asymmetric cutouts with one flat underlayer per tree.
 const crowns = [
-  'M-197 -492 Q-230 -554 -177 -579 Q-189 -632 -124 -638 Q-101 -711 -36 -680 C-10 -781 121 -776 119 -666 Q192 -657 171 -587 Q234 -543 183 -484 Q153 -440 73 -467 Q17 -403 -64 -452 Q-157 -409 -197 -492Z',
-  'M-165 -434 Q-224 -460 -191 -527 Q-221 -580 -150 -606 Q-154 -693 -89 -672 C-45 -805 74 -791 92 -700 Q158 -706 151 -622 Q222 -606 197 -542 Q242 -463 149 -460 Q121 -424 57 -450 Q-12 -397 -88 -443Z',
-  'M-214 -519 Q-224 -585 -148 -595 Q-126 -663 -68 -636 Q-56 -702 8 -691 C56 -757 153 -716 137 -643 Q203 -621 176 -557 Q244 -526 201 -479 Q151 -425 82 -455 Q17 -416 -23 -458 Q-112 -399 -152 -465 Q-212 -452 -214 -519Z'
+  'M-207 -485 C-248 -526 -192 -558 -208 -583 C-225 -610 -176 -630 -148 -620 C-171 -672 -123 -703 -84 -679 C-73 -748 -7 -741 12 -719 C70 -774 118 -731 105 -687 C173 -699 184 -650 157 -627 C223 -624 211 -570 185 -555 C239 -502 172 -477 144 -486 C116 -440 70 -454 48 -470 C7 -421 -37 -445 -61 -457 C-115 -424 -142 -452 -152 -480 C-181 -467 -196 -476 -207 -485Z',
+  'M-170 -447 C-213 -470 -227 -521 -195 -547 C-220 -585 -174 -620 -145 -611 C-158 -659 -115 -703 -73 -676 C-47 -753 19 -756 45 -704 C100 -739 151 -699 139 -650 C195 -648 214 -594 174 -568 C228 -542 219 -483 172 -481 C151 -438 108 -439 84 -456 C32 -421 -9 -435 -29 -449 C-76 -417 -117 -443 -131 -461Z',
+  'M-216 -515 C-235 -557 -205 -590 -162 -588 C-164 -640 -125 -663 -91 -647 C-79 -710 -29 -722 8 -695 C62 -748 112 -713 119 -671 C180 -684 207 -629 176 -596 C226 -570 233 -519 189 -500 C211 -455 146 -434 111 -459 C76 -431 37 -439 18 -457 C-35 -425 -65 -449 -87 -463 C-153 -424 -176 -464 -173 -486Z'
 ].map(path=>new Path2D(path))
-const greens=['#92ed00','#52df13','#b5f500','#69eb09']
+const greens=['#d5f300','#51eb22','#b4f809','#13df70']
 function tree(c,x,y,s,variant) {
   c.save()
   c.translate(x,y)
@@ -88,7 +110,7 @@ function tree(c,x,y,s,variant) {
   polygon(c,'#24443b',-.14,0,-.09,-3.4,-1.15,-5.15,0,-4.1,.98,-5.56,.12,-3.5,.16,0)
   c.scale(.01,.01)
   const silhouette=crowns[variant%crowns.length]
-  c.fillStyle='#00ad54'
+  c.fillStyle='#00b866'
   c.fill(silhouette)
   c.save()
   c.clip(silhouette)
@@ -96,10 +118,18 @@ function tree(c,x,y,s,variant) {
   c.fillStyle=greens[variant%greens.length]
   c.fill(silhouette)
   c.restore()
+  outline(c,silhouette)
+  c.fillStyle=variant%2?'#f6e900':'#ff80a1'
+  for(const [px,py,r] of [[-112,-565,15],[59,-636,11],[112,-540,9]]) {
+    c.beginPath()
+    c.ellipse(px,py,r,r*.55,variant*.6,0,Math.PI*2)
+    c.fill()
+    outline(c)
+  }
   c.restore()
 }
 
-const paint=['#ff8651','#ffe3a5','#ff4745','#22d1c7','#ffc860','#ff94a2']
+const paint=['#ff5b48','#ffe152','#ff3d7a','#04d9c7','#ff9c13','#ef7bff']
 function house(c,side,z,index) {
   const height=5.3+(index%3)*.92
   const wall=paint[index%paint.length]
@@ -118,10 +148,10 @@ function house(c,side,z,index) {
   polygon(c,wall,0,0,7,0,7,-height,3.5,-height-1.65,0,-height)
   polygon(c,'#cc5034',-.3,-height,3.5,-height-1.82,7.3,-height,7,-height+.14,3.5,-height-1.53,0,-height+.14)
   for(const u of [1,3.7]) {
-    c.fillStyle='#16445a';c.fillRect(u,-height+.62,1.45,1.55)
+    paintedRect(c,'#16445a',u,-height+.62,1.45,1.55)
     polygon(c,'#5eb4c2',u,-height+.62,u+1.45,-height+.62,u,-height+2)
-    c.fillStyle='#fff3c8';c.fillRect(u-.1,-height+2.17,1.65,.13)
-    c.fillStyle='#15384b';c.fillRect(u,-2.5,1.35,2.5)
+    paintedRect(c,'#fff3c8',u-.1,-height+2.17,1.65,.13)
+    paintedRect(c,'#15384b',u,-2.5,1.35,2.5)
   }
   c.restore()
   panel(wall,0,6,0,height)
@@ -181,7 +211,7 @@ export function drawRoad(c,phase,settings) {
   for(const side of [-1,1]) {
     for(const offset of [0,7,19]) {
       c.strokeStyle='#203847'
-      c.lineWidth=1.6
+      c.lineWidth=1/1.5
       c.beginPath()
       c.moveTo(360+side*98,381)
       c.quadraticCurveTo(360+side*209+offset,142,360+side*280+offset,-10)
