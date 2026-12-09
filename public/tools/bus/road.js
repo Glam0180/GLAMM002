@@ -9,31 +9,29 @@ function polygon(c, color, ...points) {
   c.fill()
 }
 
-function cloud(c,x,y,size) {
+// Fixed silhouettes keep the contours stable as each cloud approaches.
+const clouds = [
+  'M-134 18 Q-121 1 -92 5 C-93 -19 -62 -32 -47 -22 C-47 -83 29 -96 42 -49 Q74 -59 77 -18 C107 -23 109 6 132 9 Q144 22 110 23 C60 20 45 43 9 29 Q-23 18 -41 35 C-72 46 -78 18 -115 28 Q-133 28 -134 18Z',
+  'M-138 19 Q-124 10 -105 11 Q-103 -5 -76 -3 C-72 -46 -32 -48 -14 -21 Q4 -35 21 -25 C40 -72 92 -58 91 -12 Q115 -16 118 9 Q157 18 121 24 C83 20 55 37 19 27 Q-20 23 -54 31 Q-77 36 -90 24Z',
+  'M-120 24 Q-126 0 -91 -5 C-106 -48 -67 -64 -46 -48 C-24 -104 44 -85 40 -27 Q60 -33 67 -5 C84 -11 103 3 99 14 Q124 11 136 28 Q77 22 48 39 C13 55 -1 20 -40 36 Q-74 47 -85 30Z',
+  'M-139 16 Q-105 15 -96 -2 Q-88 -14 -70 -12 C-68 -39 -42 -47 -22 -35 Q-7 -60 7 -45 C33 -94 87 -68 77 -16 Q112 -16 110 8 Q142 5 137 20 C91 37 70 14 32 29 C-9 47 -25 20 -63 25 Q-117 34 -139 16Z'
+].map(path=>new Path2D(path))
+
+function cloud(c,x,y,size,index) {
   c.save()
   c.translate(x,y)
-  c.scale(size,size)
+  c.scale(index%2 ? -size : size,size*(.84+.12*(index%3)))
   const halo=c.createRadialGradient(0,0,12,0,0,152)
   halo.addColorStop(0,'#fffde7c9')
   halo.addColorStop(1,'#fffde700')
   c.fillStyle=halo
   c.fillRect(-152,-152,304,304)
-  c.beginPath()
-  c.moveTo(-126,17)
-  c.bezierCurveTo(-123,-1,-110,-12,-86,-10)
-  c.bezierCurveTo(-77,-42,-48,-47,-29,-36)
-  c.bezierCurveTo(-10,-96,66,-77,70,-25)
-  c.bezierCurveTo(102,-33,115,-9,119,4)
-  c.bezierCurveTo(144,5,143,24,114,28)
-  c.bezierCurveTo(47,39,5,19,-28,37)
-  c.bezierCurveTo(-60,52,-68,22,-101,31)
-  c.quadraticCurveTo(-130,32,-126,17)
   const fill=c.createLinearGradient(0,-56,0,42)
   fill.addColorStop(0,'#fffef1')
   fill.addColorStop(.68,'#ffffed')
   fill.addColorStop(1,'#e0ffdf')
   c.fillStyle=fill
-  c.fill()
+  c.fill(clouds[index%clouds.length])
   c.restore()
 }
 
@@ -50,7 +48,7 @@ function sky(c,phase,mint) {
     const depth=1/(1-.68*age)
     const x=360+[-104,35,126,-72,94,-19,131,-115,8][i]*depth
     c.globalAlpha=Math.min(1,age*10)
-    cloud(c,x,355-155*depth,.48*depth)
+    cloud(c,x,355-155*depth,.48*depth,i)
   }
   c.globalAlpha=1
   for(let i=0;i<23;i++) {
@@ -76,28 +74,28 @@ function sky(c,phase,mint) {
   polygon(c,'#11b557',0,314,120,360,330,399,592,308,720,339,720,460,0,460)
 }
 
-function crown(c,x,y,r,shade) {
-  const tones=shade ? ['#005b49','#008950','#06bc51','#63e31d','#b7fa09'] :
-    ['#00754a','#00a94b','#43dc22','#a2ef06','#dcfa11']
-  const edge=[[-1,0],[-.77,-.63],[-.21,-1],[.56,-.76],[1,-.2],[.84,.53],[.21,.95],[-.56,.76]]
-  const colors=[2,4,3,2,1,0,0,1]
-  for(let i=0;i<edge.length;i++) {
-    const a=edge[i], b=edge[(i+1)%edge.length]
-    polygon(c,tones[colors[i]],x-r*.12,y-r*.05,x+a[0]*r,y+a[1]*r,x+b[0]*r,y+b[1]*r)
-  }
-}
-
+// Broad, asymmetric cutouts with one flat underlayer per tree.
+const crowns = [
+  'M-197 -492 Q-230 -554 -177 -579 Q-189 -632 -124 -638 Q-101 -711 -36 -680 C-10 -781 121 -776 119 -666 Q192 -657 171 -587 Q234 -543 183 -484 Q153 -440 73 -467 Q17 -403 -64 -452 Q-157 -409 -197 -492Z',
+  'M-165 -434 Q-224 -460 -191 -527 Q-221 -580 -150 -606 Q-154 -693 -89 -672 C-45 -805 74 -791 92 -700 Q158 -706 151 -622 Q222 -606 197 -542 Q242 -463 149 -460 Q121 -424 57 -450 Q-12 -397 -88 -443Z',
+  'M-214 -519 Q-224 -585 -148 -595 Q-126 -663 -68 -636 Q-56 -702 8 -691 C56 -757 153 -716 137 -643 Q203 -621 176 -557 Q244 -526 201 -479 Q151 -425 82 -455 Q17 -416 -23 -458 Q-112 -399 -152 -465 Q-212 -452 -214 -519Z'
+].map(path=>new Path2D(path))
+const greens=['#92ed00','#52df13','#b5f500','#69eb09']
 function tree(c,x,y,s,variant) {
   c.save()
   c.translate(x,y)
-  c.scale(s,s)
-  polygon(c,'#203b38',-.14,0,-.11,-3.6,-1.1,-5.1,0,-4.1,.94,-5.7,.14,-3.4,.18,0)
-  polygon(c,'#87513b',-.14,0,-.11,-3.6,.02,-4.1,-.04,0)
-  crown(c,0,-5.5,1.45,true)
-  crown(c,-1,-5.1,1.09,variant)
-  crown(c,.95,-5.6,1.13,!variant)
-  crown(c,-.2,-6.58,1.25,false)
-  crown(c,.32,-5.42,.87,variant)
+  c.scale(variant%2 ? -s : s,s)
+  polygon(c,'#24443b',-.14,0,-.09,-3.4,-1.15,-5.15,0,-4.1,.98,-5.56,.12,-3.5,.16,0)
+  c.scale(.01,.01)
+  const silhouette=crowns[variant%crowns.length]
+  c.fillStyle='#00ad54'
+  c.fill(silhouette)
+  c.save()
+  c.clip(silhouette)
+  c.translate(-34,-51)
+  c.fillStyle=greens[variant%greens.length]
+  c.fill(silhouette)
+  c.restore()
   c.restore()
 }
 
@@ -141,7 +139,7 @@ function house(c,side,z,index) {
   panel('#ff6940',0,6,height+.23,height+.41,-.23)
 }
 
-export function drawRoad(c,phase,settings,busX) {
+export function drawRoad(c,phase,settings) {
   c.setTransform(1.5,0,0,1.5,0,0)
   sky(c,phase,settings.mint/100)
   const travel=phase*48*settings.laps
@@ -175,7 +173,7 @@ export function drawRoad(c,phase,settings,busX) {
       objects.push({z,draw:()=>house(c,side,z,i+(side>0?2:0))})
       const depth=1+wrap(i*8+(side>0?2:6)-travel,48)
       const scale=590/depth
-      objects.push({z:depth,draw:()=>tree(c,360+side*4.55*scale,450+3.9*scale,scale*(1.09+i%3*.16),i%2)})
+      objects.push({z:depth,draw:()=>tree(c,360+side*4.55*scale,450+3.9*scale,scale*(1.09+i%3*.16),i+(side>0?3:0))})
     }
   }
   objects.sort((a,b)=>b.z-a.z)
@@ -192,7 +190,7 @@ export function drawRoad(c,phase,settings,busX) {
   }
   const scale=settings.zoom/100
   c.save()
-  c.translate(busX,510+settings.height+391*scale)
+  c.translate(360,510+settings.height+391*scale)
   c.scale(scale,.18*scale)
   const shadow=c.createRadialGradient(0,0,10,0,0,350)
   shadow.addColorStop(0,'#111127ef')

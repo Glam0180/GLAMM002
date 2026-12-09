@@ -13,12 +13,11 @@ precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D road, bus;
-uniform vec4 camera;
+uniform vec3 camera;
 uniform float phase, grain, light, saturation;
 void main(){
   vec2 pos=uv*vec2(720.,960.)-camera.xy;
-  float cs=cos(camera.w), sn=sin(camera.w);
-  vec2 local=mat2(cs,-sn,sn,cs)*pos/camera.z/vec2(720.,820.)+.5;
+  vec2 local=pos/camera.z/vec2(720.,820.)+.5;
   vec4 body=texture(bus,local);
   float shade=fract(local.y*.28+local.x*.18-phase*3.);
   float canopy=smoothstep(.03,.07,shade)*(1.-smoothstep(.16,.28,shade));
@@ -83,15 +82,14 @@ export async function createRenderer(canvas) {
   }
   return function render(phase,settings) {
     const t=phase*2*Math.PI
-    const sway=settings.sway/100
-    const x=360+10*sway*Math.sin(2*t)
-    const y=510+settings.height+settings.bounce*(Math.sin(8*t)+.35*Math.sin(15*t))
-    const angle=.012*sway*Math.sin(2*t+.4)
+    const x=360
+    const lift=settings.bounce*(1-Math.cos(6*t))*(0.8+0.2*Math.cos(2*t))
+    const y=510+settings.height-lift
     const scale=settings.zoom/100
-    drawRoad(street,phase,settings,x)
+    drawRoad(street,phase,settings)
     if(gl) {
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,road)
-      gl.uniform4f(uniforms.camera,x,y,scale,angle)
+      gl.uniform3f(uniforms.camera,x,y,scale)
       gl.uniform1f(uniforms.phase,phase)
       gl.uniform1f(uniforms.grain,settings.grain/500)
       gl.uniform1f(uniforms.light,settings.light/100)
@@ -103,7 +101,6 @@ export async function createRenderer(canvas) {
       flat.save()
       flat.scale(1.5,1.5)
       flat.translate(x,y)
-      flat.rotate(angle)
       flat.scale(scale,scale)
       flat.drawImage(bus,-360,-410,720,820)
       flat.restore()

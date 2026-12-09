@@ -14,7 +14,7 @@ function fitStage(){
   w=Math.max(120,Math.floor(w));h=Math.max(160,Math.floor(h));
   viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
 addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
-const settings = { zoom: 91, height: 0, sway: 55, bounce: 4, duration: 6, laps: 1, light: 48, grain: 10, mint: 53, saturation: 127 }
+const settings = { zoom: 91, height: 0, bounce: 4, duration: 6, laps: 1, light: 48, grain: 10, mint: 53, saturation: 127 }
 const canvas = $('poster')
 let render
 try {
@@ -28,7 +28,6 @@ const groups = [
   ['Cámara', [
     ['zoom','Zoom',55,115,1,'%'],
     ['height','Posición vertical',-110,100,1,''],
-    ['sway','Balanceo',0,150,1,'%'],
     ['bounce','Suspensión',0,16,1,'']
   ]],
   ['Recorrido', [
