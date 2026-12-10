@@ -9,7 +9,7 @@ const CW = W + M * 2, CH = H + M * 2
 const BASE = new URL('./', import.meta.url).href
 
 export const defaults = {
-  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, hillSize: 1, hillHeight: 1.8, zoom: 1, duration: 20,
+  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, hillSize: 1, hillHeight: 1.8, hillWidth: 1, hillTri: 0, zoom: 1, duration: 20,
   doppler: .35, fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0, pastel: 0
 }
 
@@ -66,6 +66,11 @@ export async function createRenderer(out) {
   const off = bushes.length + clouds.length
   const tires = meta.tires.map((t, i) => ({ ...t, tileImg: rest[off + i * 2], shadeImg: rest[off + i * 2 + 1], cv: canvas(t.w, t.h) }))
   const { yc: TYC, R: TR } = meta.tireGeo
+  for (const t of tires) {    // tira con la banda invertida tres veces: la fila y' contiene la banda en v = -y'
+    t.strip = canvas(t.w, t.tileH * 3)
+    const g = t.strip.getContext('2d'); g.scale(1, -1)
+    for (let k = 0; k < 3; k++) g.drawImage(t.tileImg, 0, -(k + 1) * t.tileH)
+  }
   for (const t of tires) {    // fila de la textura (v) que corresponde a cada fila de pantalla
     t.v = new Float32Array(t.h)
     for (let r = 0; r < t.h; r++) t.v[r] = TR * acos(clamp((t.y + r + .5 - TYC) / TR, -1, 1))
@@ -89,7 +94,7 @@ export async function createRenderer(out) {
   if (!gl) throw Error('WebGL no está disponible en este navegador.')
   const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
   const fs = `precision highp float;
-uniform sampler2D uScene,uBus,uMov,uOver;uniform vec2 uRes,uTex;uniform float uM,uT,uFish,uSwirl,uWaves,uPulse,uRgb,uBusFx,uPK,uWK,uDop;uniform vec2 uVP;
+uniform sampler2D uScene,uBus,uMov,uOver;uniform vec2 uRes,uTex;uniform float uM,uT,uFish,uSwirl,uWaves,uPulse,uRgb,uBusFx,uPK,uWK,uDop,uMB;uniform vec2 uVP,uVL,uVR;
 vec2 warp(vec2 p,float beat){
   vec2 c=uRes*.5;float R=length(c);vec2 d=p-c;
   d/=1.+uPulse*.11*beat;
@@ -104,10 +109,16 @@ vec2 warp(vec2 p,float beat){
   return q;}
 vec4 tex(sampler2D s,vec2 q){return texture2D(s,(q+uM)/uTex);}
 // Estiramiento por velocidad: lo que pasa cerca (lejos del punto de fuga) se alarga hacia afuera
+// + desenfoque de movimiento: cada cosa se arrastra desde su punto de fuga (calle izquierda, derecha o centro)
 vec4 mov(vec2 q){
-  vec4 acc=tex(uMov,q);if(uDop<=0.)return acc;
-  vec2 dv=q-uVP;float r=length(dv)/900.;float st=uDop*.17*pow(r,1.6);float w=1.;
-  for(int i=1;i<=12;i++){float t=float(i)/12.;float wt=1.-t*.75;acc+=tex(uMov,q-dv*st*t)*wt;w+=wt;}
+  vec4 acc=tex(uMov,q);
+  vec2 dc=q-uVP;float rc=length(dc)/900.;
+  float wl=1.-smoothstep(150.,240.,q.x),wr=smoothstep(840.,930.,q.x);
+  vec2 vp=mix(mix(uVP,uVL,wl),uVR,wr);
+  vec2 st=dc*uDop*.17*pow(rc,1.6)+(q-vp)*uMB;
+  if(dot(st,st)<.25)return acc;
+  float w=1.;
+  for(int i=1;i<=12;i++){float t=float(i)/12.;float wt=1.-t*.75;acc+=tex(uMov,q-st*t)*wt;w+=wt;}
   return acc/w;}
 vec3 scene(vec2 q){
   vec3 c=tex(uScene,q).rgb;vec4 m=mov(q);c=c*(1.-m.a)+m.rgb;
@@ -474,10 +485,10 @@ void main(){
       for (let k = 0; k < n; k++) {
         const o = offset - (n > 1 ? perFrame * .8 * k / (n - 1) : 0)
         tc.globalAlpha = 1 / (k + 1)
-        for (let r = 0; r < t.h; r++) {
-          let sy = (t.v[r] - o) % t.tileH; if (sy < 0) sy += t.tileH
-          const take = min(1, t.tileH - sy)
-          tc.drawImage(t.tileImg, 0, sy, t.w, take, 0, r, t.w, 1)
+        for (let r = 0; r < t.h; r += 4) {
+          const r1 = min(r + 4, t.h - 1), span = max(.01, t.v[r] - t.v[r1])
+          let sy = (o - t.v[r]) % t.tileH; if (sy < 0) sy += t.tileH
+          tc.drawImage(t.strip, 0, sy + t.tileH, t.w, span, 0, r, t.w, r1 - r)
         }
       }
       tc.globalAlpha = 1
@@ -488,6 +499,22 @@ void main(){
     }
   }
 
+  // montañitas triangulares con el verde y la línea del diseño: cara iluminada y cara en sombra
+  function drawPeaks(ctx, left, x, base, w, h) {
+    const peaks = [[0, .62, .2, 1], [.3, 1, .62, .68], [-.15, .4, .05, .8]]
+    ctx.save(); ctx.lineJoin = 'round'
+    for (const [a, b, pk, hh] of peaks) {
+      const X = u => left ? x + u * w : x + (1 - u) * w
+      const top = [X(pk), base - h * hh], L = [X(a), base], R = [X(b), base]
+      ctx.beginPath(); ctx.moveTo(...L); ctx.lineTo(...top); ctx.lineTo(...R); ctx.closePath()
+      ctx.fillStyle = '#7a8a10'; ctx.fill()
+      ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...(left ? R : L)); ctx.lineTo(X(pk + (left ? .06 : -.06) * (b - a)), base); ctx.closePath()
+      ctx.fillStyle = '#5f6c0c'; ctx.fill()
+      ctx.beginPath(); ctx.moveTo(...L); ctx.lineTo(...top); ctx.lineTo(...R)
+      ctx.strokeStyle = '#1d1a10'; ctx.lineWidth = 3; ctx.stroke()
+    }
+    ctx.restore()
+  }
   function drawDashes(ctx, phase, cyc) {
     // líneas de la carretera que vienen hacia la cámara
     const shiftU = frac(phase * cyc.road) * DASH_PERIOD
@@ -531,6 +558,7 @@ void main(){
     drawDashes(ctx, phase, cyc)
   }
 
+  let lastZoom = null
   function render(phase, p) {
     phase = frac(phase)
     const cyc = rhythm(p)
@@ -561,30 +589,26 @@ void main(){
     for (const b of bushes) {
       const left = b.x < 1080
       const sx = left ? max(0, -b.x) : 0, sw = left ? b.img.width - sx : min(b.img.width, 2160 - b.x)   // solo la parte dentro del PSD
-      const w = sw * p.hillSize, h = b.img.height * p.hillSize * p.hillHeight
-      const x = left ? b.x + sx : 2160 - w
-      sc.drawImage(b.img, sx, 0, sw, b.img.height, x, b.y + b.img.height - h, w, h)
+      const w = sw * p.hillSize * p.hillWidth, h = b.img.height * p.hillSize * p.hillHeight
+      const x = left ? b.x + sx : 2160 - w, base = b.y + b.img.height
+      if (p.hillTri) drawPeaks(sc, left, x, base, w, h)
+      else sc.drawImage(b.img, sx, 0, sw, b.img.height, x, base - h, w, h)
     }
     // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:
     // se promedian varias muestras dentro del obturador, todas en la misma fase del loop
-    const n = p.blur > 0 && p.speed > 0 ? clamp(round(6 + p.blur * 12), 2, 18) : 1
-    const shutter = p.blur * 2.4 / (p.duration * 60)
+    // capa en movimiento: se pinta una vez; el desenfoque y el estiramiento los hace la GPU
     ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
     ac.clearRect(0, 0, CW, CH)
-    for (let k = 0; k < n; k++) {
-      const target = n > 1 ? oc : ac
-      if (n > 1) { oc.setTransform(1, 0, 0, 1, 0, 0); oc.clearRect(0, 0, CW, CH) }
-      drawMoving(target, phase - (n > 1 ? shutter * k / (n - 1) : 0), p, cyc, view)
-      if (n > 1) {
-        ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalCompositeOperation = 'lighter'; ac.globalAlpha = 1 / n
-        ac.drawImage(objCv, 0, 0)
-      }
-    }
+    drawMoving(ac, phase, p, cyc, view)
     ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
-    // capa superior: sombra del bus
-    vc.setTransform(1, 0, 0, 1, 0, 0); vc.clearRect(0, 0, CW, CH)
-    busView(vc)
-    vc.drawImage(shadowA, meta.shadow.x, meta.shadow.y)
+    // capa superior: sombra del bus (solo se vuelve a pintar y subir si cambia la distancia del bus)
+    const overDirty = k !== lastZoom
+    if (overDirty) {
+      lastZoom = k
+      vc.setTransform(1, 0, 0, 1, 0, 0); vc.clearRect(0, 0, CW, CH)
+      busView(vc)
+      vc.drawImage(shadowA, meta.shadow.x, meta.shadow.y)
+    }
 
     // ── bus: llantas fijas al piso, carrocería con suspensión vertical ──
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, CW, CH)
@@ -604,8 +628,11 @@ void main(){
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texs[2])
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, accCv)
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texs[3])
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ovCv)
+    if (overDirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ovCv)
     gl.uniform1f(U('uDop'), p.doppler || 0)
+    gl.uniform1f(U('uMB'), p.blur * min(p.speed, 2) * .06)
+    gl.uniform2f(U('uVL'), (VPX[0] - 1080) * .5 + W / 2, (HORIZON - 1440) * .5 + H / 2)
+    gl.uniform2f(U('uVR'), (VPX[1] - 1080) * .5 + W / 2, (HORIZON - 1440) * .5 + H / 2)
     gl.uniform2f(U('uVP'), W / 2, H / 2 + (HORIZON - 1440) * .5)
     gl.uniform1f(U('uT'), phase)
     gl.uniform1f(U('uFish'), p.fisheye); gl.uniform1f(U('uSwirl'), p.swirl); gl.uniform1f(U('uWaves'), p.waves)
