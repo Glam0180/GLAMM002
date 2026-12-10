@@ -1,0 +1,131 @@
+{
+ "canvas": [
+  2160,
+  2880
+ ],
+ "pad": 300,
+ "shadow": {
+  "file": "shadow.webp",
+  "x": 112,
+  "y": 2355
+ },
+ "dash": {
+  "file": "dashlit.png",
+  "x": 1030,
+  "y": -300,
+  "d1": [
+   2276,
+   2556
+  ],
+  "d2": 2728
+ },
+ "bushes": [
+  {
+   "file": "bushL.png",
+   "x": -299,
+   "y": 1873
+  },
+  {
+   "file": "bushR.png",
+   "x": 1740,
+   "y": 1873
+  }
+ ],
+ "bg": {
+  "file": "bg.webp",
+  "x": -300,
+  "y": -300
+ },
+ "clouds": [
+  {
+   "file": "cloud0.png",
+   "x": -253,
+   "y": -322,
+   "w": 1335,
+   "h": 548
+  },
+  {
+   "file": "cloud1.png",
+   "x": 1355,
+   "y": 25,
+   "w": 959,
+   "h": 396
+  },
+  {
+   "file": "cloud2.png",
+   "x": 612,
+   "y": 326,
+   "w": 377,
+   "h": 125
+  },
+  {
+   "file": "cloud3.png",
+   "x": -96,
+   "y": 569,
+   "w": 282,
+   "h": 178
+  },
+  {
+   "file": "cloud4.png",
+   "x": 1973,
+   "y": 741,
+   "w": 190,
+   "h": 163
+  }
+ ],
+ "tires": [
+  {
+   "name": "LO",
+   "x": 392,
+   "y": 2398,
+   "w": 181,
+   "h": 279,
+   "tile": "tireLO.png",
+   "shade": "tireLO_shade.png",
+   "period": 37,
+   "tileH": 111
+  },
+  {
+   "name": "LI",
+   "x": 573,
+   "y": 2398,
+   "w": 169,
+   "h": 279,
+   "tile": "tireLI.png",
+   "shade": "tireLI_shade.png",
+   "period": 36,
+   "tileH": 144
+  },
+  {
+   "name": "RI",
+   "x": 1410,
+   "y": 2398,
+   "w": 149,
+   "h": 279,
+   "tile": "tireRI.png",
+   "shade": "tireRI_shade.png",
+   "period": 36,
+   "tileH": 144
+  },
+  {
+   "name": "RO",
+   "x": 1559,
+   "y": 2398,
+   "w": 181,
+   "h": 279,
+   "tile": "tireRO.png",
+   "shade": "tireRO_shade.png",
+   "period": 37,
+   "tileH": 111
+  }
+ ],
+ "tireGeo": {
+  "yc": 2369.0,
+  "R": 300.0
+ },
+ "body": {
+  "file": "body.webp",
+  "x": 156,
+  "y": 388
+ }
+}

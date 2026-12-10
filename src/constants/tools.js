@@ -1,5 +1,17 @@
 export const TOOLS = [
   {
+    id: 'bus',
+    slug: 'bus',
+    name: 'Bus',
+    description: 'Póster animado desde el PSD: la cámara sigue al bus por la carretera, las llantas giran y el entorno avanza. Ojo de pez, remolino, ondas, pulso y RGB.',
+    category: 'motion',
+    status: 'live',
+    tech: ['Canvas API', 'WebGL', 'WebCodecs'],
+    path: '/tools/bus',
+    index: '022',
+    thumbnail: '/tool-thumbnails/bus.webp',
+  },
+  {
     id: 'skyfree',
     slug: 'skyfree',
     name: 'Skyfree',
