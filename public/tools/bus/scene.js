@@ -9,8 +9,8 @@ const CW = W + M * 2, CH = H + M * 2
 const BASE = new URL('./', import.meta.url).href
 
 export const defaults = {
-  speed: 1, wheel: 1, susp: 5, blur: .6, lines: .35, clouds: 1, side: 4, zoom: 1, duration: 20,
-  fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0
+  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, zoom: 1, duration: 20,
+  doppler: .35, fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0, pastel: 0
 }
 
 const frac = x => x - floor(x)
@@ -31,7 +31,7 @@ const DASH_PERIOD = DASH_U0 - 1 / (2728 - ROAD_VY)
 const ASPHALT_TOP = 2240
 // ── elementos laterales: aparecen en el horizonte junto a los bordes del bus ──
 const HORIZON = 2168, VPX = [196, 1966], K = 900, CAM_H = 1
-const Z_FAR = 40, Z_NEAR = .9
+const Z_FAR = 40, Z_NEAR = -4, Z_CLIP = .15
 // ── nubes: profundidad (z = 1 en su posición del PSD) y punto de fuga del cielo ──
 const CLOUD_VP = [1080, 2050], CLOUD_DZ = 2.2
 const CLOUD_Q0 = [.7, .74, .6, .66, .63]
@@ -71,9 +71,13 @@ export async function createRenderer(out) {
     for (let r = 0; r < t.h; r++) t.v[r] = TR * acos(clamp((t.y + r + .5 - TYC) / TR, -1, 1))
   }
 
-  const sceneCv = canvas(CW, CH), busCv = canvas(CW, CH), objCv = canvas(CW, CH), accCv = canvas(CW, CH)
-  const sc = sceneCv.getContext('2d'), bc = busCv.getContext('2d'), oc = objCv.getContext('2d'), ac = accCv.getContext('2d')
-  for (const c of [sc, bc, oc, ac]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high' }
+  const sceneCv = canvas(CW, CH), busCv = canvas(CW, CH), objCv = canvas(CW, CH), accCv = canvas(CW, CH), ovCv = canvas(CW, CH)
+  const sc = sceneCv.getContext('2d'), bc = busCv.getContext('2d'), oc = objCv.getContext('2d'), ac = accCv.getContext('2d'), vc = ovCv.getContext('2d')
+  const shadowA = canvas(shadow.width, shadow.height)
+  { const g = shadowA.getContext('2d'); g.drawImage(shadow, 0, 0); const d = g.getImageData(0, 0, shadowA.width, shadowA.height)
+    for (let i = 0; i < d.data.length; i += 4) { const a = 255 - d.data[i + 1]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 0; d.data[i + 3] = a }
+    g.putImageData(d, 0, 0) }
+  for (const c of [sc, bc, oc, ac, vc]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high' }
   // grano para los postes y casas (como el del fondo)
   const noise = canvas(256, 256), nctx = noise.getContext('2d'), nd = nctx.createImageData(256, 256), rnd = seeded(58)
   for (let i = 0; i < nd.data.length; i += 4) { const n = rnd() * 255; nd.data.set([n, n, n, 255], i) }
@@ -85,7 +89,7 @@ export async function createRenderer(out) {
   if (!gl) throw Error('WebGL no está disponible en este navegador.')
   const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
   const fs = `precision highp float;
-uniform sampler2D uScene,uBus;uniform vec2 uRes,uTex;uniform float uM,uT,uFish,uSwirl,uWaves,uPulse,uRgb,uBusFx,uPK,uWK;
+uniform sampler2D uScene,uBus,uMov,uOver;uniform vec2 uRes,uTex;uniform float uM,uT,uFish,uSwirl,uWaves,uPulse,uRgb,uBusFx,uPK,uWK,uDop;uniform vec2 uVP;
 vec2 warp(vec2 p,float beat){
   vec2 c=uRes*.5;float R=length(c);vec2 d=p-c;
   d/=1.+uPulse*.11*beat;
@@ -99,13 +103,22 @@ vec2 warp(vec2 p,float beat){
   q.y+=uWaves*16.*sin(q.x/uRes.x*25.132741-6.2831853*uWK*uT);
   return q;}
 vec4 tex(sampler2D s,vec2 q){return texture2D(s,(q+uM)/uTex);}
+// Estiramiento por velocidad: lo que pasa cerca (lejos del punto de fuga) se alarga hacia afuera
+vec4 mov(vec2 q){
+  vec4 acc=tex(uMov,q);if(uDop<=0.)return acc;
+  vec2 dv=q-uVP;float r=length(dv)/900.;float st=uDop*.17*pow(r,1.6);float w=1.;
+  for(int i=1;i<=12;i++){float t=float(i)/12.;float wt=1.-t*.75;acc+=tex(uMov,q-dv*st*t)*wt;w+=wt;}
+  return acc/w;}
+vec3 scene(vec2 q){
+  vec3 c=tex(uScene,q).rgb;vec4 m=mov(q);c=c*(1.-m.a)+m.rgb;
+  vec4 o=tex(uOver,q);return c*(1.-o.a)+o.rgb;}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
   float beat=pow(.5+.5*cos(6.2831853*uPK*uT),5.);
   vec2 q=warp(p,beat);
   vec2 d=p-uRes*.5;float dl=length(d);
   vec2 o=(dl>.5?d/dl*.65:vec2(0.))+vec2(.35,0.);o*=uRgb*18.*(.75+.25*beat);
-  vec3 s=vec3(tex(uScene,q+o).r,tex(uScene,q).g,tex(uScene,q-o).b);
+  vec3 s=scene(q);if(uRgb>0.){s.r=scene(q+o).r;s.b=scene(q-o).b;}
   vec4 bg=tex(uBus,q),br=bg,bb=bg;
   if(uBusFx>.5){br=tex(uBus,q+o);bb=tex(uBus,q-o);}else{bg=tex(uBus,p);br=bg;bb=bg;}
   gl_FragColor=vec4(br.r+s.r*(1.-br.a),bg.g+s.g*(1.-bg.a),bb.b+s.b*(1.-bb.a),1.);}`
@@ -121,15 +134,60 @@ void main(){
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
   const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0)
   const U = n => gl.getUniformLocation(prog, n)
-  const texs = [0, 1].map(i => {
+  const texs = [0, 1, 3, 4].map(i => {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t)
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
     return t
   })
-  gl.uniform1i(U('uScene'), 0); gl.uniform1i(U('uBus'), 1)
+  gl.uniform1i(U('uScene'), 0); gl.uniform1i(U('uBus'), 1); gl.uniform1i(U('uMov'), 3); gl.uniform1i(U('uOver'), 4)
   gl.uniform2f(U('uRes'), W, H); gl.uniform2f(U('uTex'), CW, CH); gl.uniform1f(U('uM'), M)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   gl.viewport(0, 0, W, H)
+  // Trazos pastel (como el filtro de Photoshop): pase final sobre la imagen ya compuesta
+  const fs2 = `precision highp float;
+uniform sampler2D uImg;uniform vec2 uRes;uniform float uAmt;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+vec3 img(vec2 p){return texture2D(uImg,p/uRes).rgb;}
+void main(){
+  vec2 p=gl_FragCoord.xy;vec3 c=img(p);
+  if(uAmt<=0.){gl_FragColor=vec4(c,1.);return;}
+  vec2 d=normalize(vec2(1.,.78)),n=vec2(-d.y,d.x);
+  float L=2.+7.*uAmt;vec3 acc=vec3(0.);float w=0.;
+  for(int i=-5;i<=5;i++){float t=float(i)/5.;float wt=1.-abs(t)*.6;acc+=img(p+d*t*L)*wt;w+=wt;}
+  vec3 sm=acc/w;
+  vec2 q=vec2(dot(p,d),dot(p,n));
+  float st=0.;
+  for(int k=0;k<2;k++){
+    float sc=k==0?1.:1.8;
+    float row=floor(q.y/(3.1*sc));
+    float qx=q.x/(17.*sc)+hash(vec2(row,7.+float(k)))*9.;
+    float cell=floor(qx),t=fract(qx);
+    float taper=smoothstep(0.,.18,t)*smoothstep(1.,.78,t);
+    float across=1.-abs(fract(q.y/(3.1*sc))-.5)*1.4;
+    st+=(hash(vec2(cell,row+31.*float(k)))-.5)*taper*across*(k==0?.65:.45);
+  }
+  float paper=vn(p/1.3)*.5+vn(p/2.9)*.5;
+  float emb=vn((p+1.)/2.4)-vn((p-1.)/2.4);
+  vec3 col=mix(c,sm,clamp(uAmt*.9,0.,1.));
+  float lum=dot(col,vec3(.299,.587,.114));
+  col*=1.+st*.75*uAmt;
+  col+=((paper-.5)*.1+emb*.16)*uAmt*(.35+lum);
+  col=mix(vec3(lum),col,1.+.12*uAmt)+.02*uAmt;
+  gl_FragColor=vec4(clamp(col,0.,1.),1.);}`
+  const prog2 = gl.createProgram()
+  gl.attachShader(prog2, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(prog2, shader(gl.FRAGMENT_SHADER, fs2)); gl.linkProgram(prog2)
+  const aLoc2 = gl.getAttribLocation(prog2, 'a')
+  const fboTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboTex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.useProgram(prog2)
+  gl.uniform1i(gl.getUniformLocation(prog2, 'uImg'), 2); gl.uniform2f(gl.getUniformLocation(prog2, 'uRes'), W, H)
+  const uAmt = gl.getUniformLocation(prog2, 'uAmt')
 
   // ─────────────── ciclos enteros por loop ───────────────
   function rhythm(p) {
@@ -247,6 +305,7 @@ void main(){
 
   function drawPole(ctx, side, o, z, f, a) {
     // poste de concreto (sección cónica), cruceta con aisladores, transformador y brazo de alumbrado
+    if (z < Z_CLIP) return
     const s = K / z, lw = max(.8, .011 * s)
     const P = (X, Y) => project(side, X, Y, z)
     const [bx, by] = P(o.X, CAM_H), [tx, ty] = P(o.X, CAM_H - 3.5)
@@ -282,6 +341,7 @@ void main(){
     ctx.globalAlpha = 1
   }
   function cableEnds(side, o, z) {
+    z = max(z, Z_CLIP)
     return [[o.X - .62, CAM_H - 3.36], [o.X, CAM_H - 3.36], [o.X + .62, CAM_H - 3.36], [o.X - .42, CAM_H - 2.8], [o.X + .42, CAM_H - 2.8], [o.X + .1, CAM_H - 2.5]]
       .map(([X, Y]) => project(side, X, Y, z))
   }
@@ -298,10 +358,14 @@ void main(){
     ctx.globalAlpha = 1
   }
   function drawHouse(ctx, side, o, z, f, a) {
-    const s = K / z, lw = max(.7, .01 * s)
-    const xi = o.X, xo = o.X + o.w, zf = z, zb = z + o.d
+    const zf = z, zb = z + o.d
+    if (zb <= Z_CLIP + .05) return                                   // ya pasó del todo junto a la cámara
+    const s = K / max(z, .6), lw = max(.7, .01 * s)
+    const xi = o.X, xo = o.X + o.w
     const g = CAM_H, top = CAM_H - o.wall, flo = CAM_H - 1.15
-    const P = (X, Y, Z) => project(side, X, Y, Z)
+    // lo que queda detrás del plano de la cámara se pega a él (fuera de cuadro): la casa sigue hasta salir
+    const P = (X, Y, Z) => project(side, X, Y, max(Z, Z_CLIP))
+    const front = zf >= Z_CLIP
     // costado = fachada que da a la calle (u: de cerca a lejos, v: de arriba a abajo)
     const S = (u0, u1, y0, y1) => (u, v) => P(xi, y0 + (y1 - y0) * v, zf + o.d * (u0 + (u1 - u0) * u))
     const sideQ = (u0, u1, y0, y1, c, l = lw * .7) => poly(ctx, [S(u0, u1, y0, y1)(0, 0), S(u0, u1, y0, y1)(1, 0), S(u0, u1, y0, y1)(1, 1), S(u0, u1, y0, y1)(0, 1)], fog(c, f), l)
@@ -347,11 +411,13 @@ void main(){
       }
     }
     // fachada frontal (culata) que mira a la cámara
-    frontQ(xi, xo, g, top, o.color, lw)
-    poly(ctx, [P(xi, g, zf), P(xo, g, zf), P(xo, top, zf), P(xi, top, zf)], 'rgba(255,255,255,' + (.08 * (1 - f)).toFixed(3) + ')')
-    frontQ(xi, xo, top, top + .14, o.trim)
-    frontQ(xi, xo, g - .2, g, o.trim)
-    if (o.wall > 2.6) frontQ(xi + o.w * .3, xi + o.w * .55, top + .4, top + .85, PALETTE.win)
+    if (front) {
+      frontQ(xi, xo, g, top, o.color, lw)
+      poly(ctx, [P(xi, g, zf), P(xo, g, zf), P(xo, top, zf), P(xi, top, zf)], 'rgba(255,255,255,' + (.08 * (1 - f)).toFixed(3) + ')')
+      frontQ(xi, xo, top, top + .14, o.trim)
+      frontQ(xi, xo, g - .2, g, o.trim)
+      if (o.wall > 2.6) frontQ(xi + o.w * .3, xi + o.w * .55, top + .4, top + .85, PALETTE.win)
+    }
     // techo: tanque de agua y varillas a la vista
     if (o.tank) {
       const [cx, cy] = P(xi + o.w * .45, top, zf + o.d * .55), rw = max(2, .2 * s), rh = max(3, .3 * s)
@@ -392,7 +458,7 @@ void main(){
       const near = poles[i], nx = poles[i + 1] ?? { ...poles[0], p: poles[0].p - 1 }
       const zf = Z_FAR - nx.p * L
       const lk = look(near), lf = look({ z: zf, p: max(0, nx.p) })
-      drawCables(ctx, side, near.o, nx.o, near.z, zf, (lk.f + lf.f) / 2, min(lk.a, smooth(-.1, .03, nx.p)))
+      drawCables(ctx, side, near.o, nx.o, max(near.z, Z_CLIP), zf, (lk.f + lf.f) / 2, min(lk.a, smooth(-.1, .03, nx.p), smooth(Z_CLIP, .8, near.z)))
     }
   }
 
@@ -468,8 +534,11 @@ void main(){
   function render(phase, p) {
     phase = frac(phase)
     const cyc = rhythm(p)
-    const a = .5 * p.zoom
+    const a = .5
     const view = ctx => ctx.setTransform(a, 0, 0, a, CW / 2 - 1080 * a, CH / 2 - 1440 * a)
+    // el zoom solo mueve el bus por la carretera: se acerca o se aleja hacia el punto de fuga de la vía
+    const k = p.zoom
+    const busView = ctx => { view(ctx); ctx.translate(1080, ROAD_VY); ctx.scale(k, k); ctx.translate(-1080, -ROAD_VY) }
 
     // ── escenario ──
     sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'source-over'
@@ -488,7 +557,6 @@ void main(){
       sc.drawImage(c.img, CLOUD_VP[0] + (c.x - CLOUD_VP[0]) * k, CLOUD_VP[1] + (c.y - CLOUD_VP[1]) * k, c.w * k, c.h * k)
     }
     sc.globalAlpha = 1
-    for (const b of bushes) sc.drawImage(b.img, b.x, b.y)
     // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:
     // se promedian varias muestras dentro del obturador, todas en la misma fase del loop
     const n = p.blur > 0 && p.speed > 0 ? clamp(round(6 + p.blur * 12), 2, 18) : 1
@@ -505,29 +573,43 @@ void main(){
       }
     }
     ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
-    sc.setTransform(1, 0, 0, 1, 0, 0); sc.drawImage(accCv, 0, 0)
-    view(sc)
-    sc.globalCompositeOperation = 'multiply'
-    sc.drawImage(shadow, meta.shadow.x, meta.shadow.y)
-    sc.globalCompositeOperation = 'source-over'
+    // capa superior: montañitas siempre visibles y la sombra del bus
+    vc.setTransform(1, 0, 0, 1, 0, 0); vc.clearRect(0, 0, CW, CH)
+    view(vc)
+    for (const b of bushes) vc.drawImage(b.img, b.x, b.y)
+    busView(vc)
+    vc.drawImage(shadowA, meta.shadow.x, meta.shadow.y)
 
     // ── bus: llantas fijas al piso, carrocería con suspensión vertical ──
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, CW, CH)
-    view(bc)
+    busView(bc)
     drawTires(bc, phase, cyc, p)
     const [k1, k2] = cyc.susp
     const dy = p.susp * 2 * (.7 * sin(TAU * k1 * phase) + .3 * (sin(TAU * k2 * phase + 1.1) - sin(1.1)))
     bc.drawImage(body, meta.body.x, meta.body.y + dy)
 
     // ── efectos + composición final ──
+    gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texs[0])
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sceneCv)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs[1])
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, busCv)
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texs[2])
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, accCv)
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texs[3])
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ovCv)
+    gl.uniform1f(U('uDop'), p.doppler || 0)
+    gl.uniform2f(U('uVP'), W / 2, H / 2 + (HORIZON - 1440) * .5)
     gl.uniform1f(U('uT'), phase)
     gl.uniform1f(U('uFish'), p.fisheye); gl.uniform1f(U('uSwirl'), p.swirl); gl.uniform1f(U('uWaves'), p.waves)
     gl.uniform1f(U('uPulse'), p.pulse); gl.uniform1f(U('uRgb'), p.rgb); gl.uniform1f(U('uBusFx'), p.fxBus)
     gl.uniform1f(U('uPK'), cyc.pulse); gl.uniform1f(U('uWK'), cyc.waves)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    // trazos pastel encima de todo (escenario y bus)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.useProgram(prog2); gl.enableVertexAttribArray(aLoc2); gl.vertexAttribPointer(aLoc2, 2, gl.FLOAT, false, 0, 0)
+    gl.uniform1f(uAmt, p.pastel || 0)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
   return { render, rhythm }
