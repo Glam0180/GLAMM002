@@ -9,7 +9,7 @@ const CW = W + M * 2, CH = H + M * 2
 const BASE = new URL('./', import.meta.url).href
 
 export const defaults = {
-  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, zoom: 1, duration: 20,
+  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, hillSize: 1, hillHeight: 1.8, zoom: 1, duration: 20,
   doppler: .35, fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0, pastel: 0
 }
 
@@ -31,7 +31,6 @@ const DASH_PERIOD = DASH_U0 - 1 / (2728 - ROAD_VY)
 const ASPHALT_TOP = 2240
 // ── elementos laterales: aparecen en el horizonte junto a los bordes del bus ──
 const HORIZON = 2168, VPX = [196, 1966], K = 900, CAM_H = 1
-const BUSH_TALL = 1.8
 const Z_FAR = 40, Z_NEAR = -4, Z_CLIP = .15
 // ── nubes: profundidad (z = 1 en su posición del PSD) y punto de fuga del cielo ──
 const CLOUD_VP = [1080, 2050], CLOUD_DZ = 2.2
@@ -558,10 +557,13 @@ void main(){
       sc.drawImage(c.img, CLOUD_VP[0] + (c.x - CLOUD_VP[0]) * k, CLOUD_VP[1] + (c.y - CLOUD_VP[1]) * k, c.w * k, c.h * k)
     }
     sc.globalAlpha = 1
-    // montañitas del horizonte, más altas (crecen desde su base), detrás de casas y postes
+    // montañitas del horizonte: tamaño y altura ajustables, crecen desde su base y desde el borde del póster
     for (const b of bushes) {
-      const h = b.img.height * BUSH_TALL
-      sc.drawImage(b.img, b.x, b.y + b.img.height - h, b.img.width, h)
+      const left = b.x < 1080
+      const sx = left ? max(0, -b.x) : 0, sw = left ? b.img.width - sx : min(b.img.width, 2160 - b.x)   // solo la parte dentro del PSD
+      const w = sw * p.hillSize, h = b.img.height * p.hillSize * p.hillHeight
+      const x = left ? b.x + sx : 2160 - w
+      sc.drawImage(b.img, sx, 0, sw, b.img.height, x, b.y + b.img.height - h, w, h)
     }
     // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:
     // se promedian varias muestras dentro del obturador, todas en la misma fase del loop
