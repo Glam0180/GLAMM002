@@ -21,7 +21,7 @@ const groups = [
   ['Movimiento', [['speed','Velocidad',0,3,.05], ['wheel','Giro de llantas (×)',0,3,.05],
     ['susp','Suspensión (px)',0,16,.5], ['blur','Desenfoque de movimiento',0,1,.01],
     ['lines','Líneas de velocidad',0,1,.01]]],
-  ['Entorno', [['clouds','Nubes hacia el frente (pasadas por loop)',0,3,1], ['side','Elementos laterales',0,8,1],
+  ['Entorno', [['clouds','Nubes hacia el frente (pasadas por loop)',0,3,1], ['side','Cuadras de barrio (casas y postes)',0,8,1],
     ['zoom','Zoom',.9,1.6,.01]]],
   ['Efectos', [['fisheye','Ojo de pez',0,1,.01], ['swirl','Remolino',0,1,.01], ['waves','Ondas',0,1,.01],
     ['pulse','Pulso',0,1,.01], ['rgb','Separación RGB',0,1,.01]]],

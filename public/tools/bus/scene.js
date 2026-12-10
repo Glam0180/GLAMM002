@@ -54,6 +54,7 @@ function fog(color, f) {
 }
 
 export async function createRenderer(out) {
+  try { await Promise.race([Promise.all(['78px Anton', '34px "Archivo Black"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))]) } catch (e) {}
   const meta = await (await fetch(BASE + 'layers.json')).json()
   const [bg, body, shadow, dash, ...rest] = await Promise.all([
     loadImage(meta.bg.file), loadImage(meta.body.file), loadImage(meta.shadow.file), loadImage(meta.dash.file),
@@ -156,93 +157,235 @@ void main(){
     if (lw) { ctx.lineWidth = lw; ctx.strokeStyle = PALETTE.ink; ctx.lineJoin = 'round'; ctx.stroke() }
   }
 
-  // Patrón de elementos por lado (se repite idéntico en cada loop)
-  function sideObjects(side, n) {
-    const r = seeded(91 + side * 7 + n * 13)
-    const list = []
-    for (let j = 0; j < n; j++) {
-      const house = n > 1 && (j % 3 === (side ? 2 : 1) || (n > 5 && j === n - 1))
-      list.push(house
-        ? { type: 'house', j, X: .24 + r() * .14, w: 1.2 + r() * .5, d: 1.6 + r() * 1.1, wall: 2 + r() * .6,
-            color: PALETTE.walls[floor(r() * PALETTE.walls.length)], trim: PALETTE.trims[floor(r() * PALETTE.trims.length)], win: r() }
-        : { type: 'pole', j, X: .22 })
+  // ─────────────── barrio: tiendas, casas y postes de concreto ───────────────
+  // Texturas pintadas una sola vez: avisos de tienda, interior con estantes, persiana metálica, rejas y toldo.
+  function tex(w, h, paint) { const c = canvas(w, h); paint(c.getContext('2d'), w, h); return c }
+  const SIGNS = [
+    ['TIENDA', 'DOÑA ROSA', '#f2c230', '#d9271c'], ['MISCELÁNEA', 'EL PROGRESO', '#f7f1e6', '#1f5fae'],
+    ['CIGARRERÍA', 'LA 15', '#d9271c', '#f7f1e6'], ['PANADERÍA', 'EL TRIGAL', '#ffe9c4', '#a8160f'],
+    ['FRUVER', 'LA COSECHA', '#2a9d4b', '#fff6d8'], ['MINIMERCADO', 'LA ESQUINA', '#1f5fae', '#f2c230'],
+    ['DROGUERÍA', 'SAN JORGE', '#f7f1e6', '#178a4a'], ['TIENDA', 'DON CHUCHO', '#ff6a3d', '#fff6d8']
+  ].map(([a, b, bgc, ink]) => tex(512, 150, (g, w, h) => {
+    g.fillStyle = bgc; g.fillRect(0, 0, w, h)
+    g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(9, 9, w - 18, h - 18)
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.font = '78px Anton, "Archivo Black", Impact, sans-serif'; g.fillText(a, w / 2, h * .42, w - 50)
+    g.font = '34px "Archivo Black", Anton, Impact, sans-serif'; g.fillText(b, w / 2, h * .8, w - 80)
+  }))
+  const SHOP = tex(256, 160, (g, w, h) => {
+    g.fillStyle = '#2b1b1d'; g.fillRect(0, 0, w, h)
+    const rr = seeded(77), cols = ['#f2c230', '#d9271c', '#2fb3bd', '#f7f1e6', '#ff6a3d', '#2a9d4b', '#1f5fae']
+    for (let row = 0; row < 3; row++) {
+      const y = 18 + row * 34
+      g.fillStyle = '#5b3a2a'; g.fillRect(0, y + 24, w, 5)
+      for (let x = 6; x < w - 10;) { const bw = 7 + rr() * 12; g.fillStyle = cols[floor(rr() * cols.length)]; g.fillRect(x, y + 24 - (12 + rr() * 12), bw, 12 + rr() * 12); x += bw + 2 }
     }
+    g.fillStyle = '#c9b08a'; g.fillRect(0, h - 44, w, 44)           // mostrador
+    g.fillStyle = '#8a6a45'; g.fillRect(0, h - 44, w, 6)
+    g.fillStyle = '#f2c230'; g.fillRect(w * .62, h - 70, 40, 26)   // vitrina de dulces
+  })
+  const SHUTTER = tex(128, 160, (g, w, h) => {
+    g.fillStyle = '#9da3a6'; g.fillRect(0, 0, w, h)
+    for (let y = 0; y < h; y += 8) { g.fillStyle = '#7b8184'; g.fillRect(0, y, w, 2); g.fillStyle = '#c3c8ca'; g.fillRect(0, y + 3, w, 1) }
+    g.fillStyle = '#5d6366'; g.fillRect(w * .45, h - 14, w * .1, 8)
+  })
+  const BARS = tex(128, 128, (g, w, h) => {
+    g.fillStyle = '#183a44'; g.fillRect(0, 0, w, h)
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, w * .45, h)
+    g.strokeStyle = '#151111'; g.lineWidth = 7
+    for (let x = 14; x < w; x += 25) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() }
+    g.beginPath(); g.moveTo(0, h * .5); g.lineTo(w, h * .5); g.stroke()
+    g.lineWidth = 5; for (let x = 14; x < w - 20; x += 25) { g.beginPath(); g.arc(x + 12.5, h * .5, 12, Math.PI, 0); g.stroke() }
+    g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8)
+  })
+  const AWNINGS = [['#d9271c', '#f7f1e6'], ['#1f5fae', '#f7f1e6'], ['#2a9d4b', '#f2c230'], ['#f2c230', '#d9271c']].map(([a, b]) =>
+    tex(256, 64, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? b : a; g.fillRect(x, 0, 32, h) }
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h - 10, w, 10) }))
+
+  // Pinta una textura sobre una cara en perspectiva, en franjas finas (casi perspectiva correcta)
+  function mapTex(ctx, img, P, u0, u1, v0, v1, f, a, slices = 8) {
+    // P(u, v) → punto en pantalla; u, v en [0, 1] de la cara
+    ctx.save(); ctx.globalAlpha = a
+    for (let i = 0; i < slices; i++) {
+      const ua = u0 + (u1 - u0) * i / slices, ub = u0 + (u1 - u0) * (i + 1) / slices
+      const TL = P(ua, v0), TR = P(ub, v0), BL = P(ua, v1)
+      const sx = img.width * i / slices, sw = img.width / slices
+      ctx.save()
+      ctx.transform((TR[0] - TL[0]) / sw, (TR[1] - TL[1]) / sw, (BL[0] - TL[0]) / img.height, (BL[1] - TL[1]) / img.height, TL[0], TL[1])
+      ctx.drawImage(img, sx, 0, sw, img.height, -.6, 0, sw + 1.2, img.height)
+      ctx.restore()
+    }
+    if (f > .01) {   // bruma de la distancia sobre la textura
+      ctx.globalAlpha = a * f
+      const c = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]
+      ctx.beginPath(); c.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
+      ctx.fillStyle = 'rgb(' + HAZE.join(',') + ')'; ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // Patrón de cada lado: una hilera de casas pegadas y postes cada dos casas
+  const patterns = new Map()
+  function sideObjects(side, n) {
+    const key = side + ':' + n
+    if (patterns.has(key)) return patterns.get(key)
+    const r = seeded(91 + side * 7 + n * 13)
+    const houses = n * 2, poles = n, slot = (Z_FAR - Z_NEAR) / houses
+    const list = []
+    for (let j = 0; j < houses; j++) {
+      const shop = j % 2 === side || r() < .3
+      list.push({ type: 'house', off: j / houses, X: .72 + r() * .1, w: 1.8 + r() * .8, d: slot * (.82 + r() * .16),
+        wall: 2.1 + r() * .5 + (r() < .25 ? .9 : 0), color: PALETTE.walls[floor(r() * PALETTE.walls.length)],
+        trim: PALETTE.trims[floor(r() * PALETTE.trims.length)], shop, sign: floor(r() * SIGNS.length),
+        awning: floor(r() * AWNINGS.length), shutter: r() < .45, balcony: r() < .4, tank: r() < .7, rebar: r() < .55, seed: r() })
+    }
+    for (let j = 0; j < poles; j++)
+      list.push({ type: 'pole', off: (j + .35) / poles, X: .5, transformer: j % 2 === 0, lamp: true })
+    patterns.set(key, list)
     return list
   }
 
   function drawPole(ctx, side, o, z, f, a) {
-    const s = K / z, lw = max(.8, .012 * s)
-    const [bx, by] = project(side, o.X, CAM_H, z), [, ty] = project(side, o.X, CAM_H - 3.2, z)
-    const hw = max(1.2, .05 * s)
+    // poste de concreto (sección cónica), cruceta con aisladores, transformador y brazo de alumbrado
+    const s = K / z, lw = max(.8, .011 * s)
+    const P = (X, Y) => project(side, X, Y, z)
+    const [bx, by] = P(o.X, CAM_H), [tx, ty] = P(o.X, CAM_H - 3.5)
+    const hb = max(1.4, .075 * s), ht = max(1, .045 * s), dir = side ? 1 : -1
     ctx.globalAlpha = a
-    poly(ctx, [[bx - hw, by], [bx + hw, by], [bx + hw * .8, ty], [bx - hw * .8, ty]], fog(PALETTE.pole, f), lw)
-    // luz lateral del poste
-    poly(ctx, [[bx - hw * .15, by], [bx + hw * .75, by], [bx + hw * .6, ty], [bx - hw * .1, ty]], fog(PALETTE.poleLit, f))
-    // cruceta
-    const arm = [project(side, o.X - .5, CAM_H - 2.95, z), project(side, o.X + .5, CAM_H - 2.95, z)]
-    const ah = max(1, .035 * s)
-    poly(ctx, [[arm[0][0], arm[0][1] - ah], [arm[1][0], arm[1][1] - ah], [arm[1][0], arm[1][1] + ah], [arm[0][0], arm[0][1] + ah]], fog(PALETTE.pole, f), lw)
-    for (const [x, y] of arm) {
-      ctx.fillStyle = fog(PALETTE.insul, f); ctx.beginPath()
-      ctx.ellipse(x, y - ah * 2.2, max(1, .03 * s), max(1.2, .06 * s), 0, 0, TAU); ctx.fill()
+    poly(ctx, [[bx - hb, by], [bx + hb, by], [tx + ht, ty], [tx - ht, ty]], fog('#b9b2a7', f), lw)
+    poly(ctx, [[bx + dir * hb * .1, by], [bx + dir * hb, by], [tx + dir * ht, ty], [tx + dir * ht * .1, ty]], fog('#8c857c', f))
+    // franjas de pintura en la base (como en los postes de barrio)
+    const band = (y0, y1, c) => { const [x0, yy0] = P(o.X, y0), [, yy1] = P(o.X, y1); poly(ctx, [[x0 - hb * 1.02, yy0], [x0 + hb * 1.02, yy0], [x0 + hb * 1.02, yy1], [x0 - hb * 1.02, yy1]], fog(c, f)) }
+    band(CAM_H - .32, CAM_H - .5, '#f7f1e6'); band(CAM_H - .5, CAM_H - .68, '#d9271c')
+    // crucetas
+    for (const [Y, half] of [[CAM_H - 3.3, .62], [CAM_H - 2.75, .42]]) {
+      const A = P(o.X - half, Y), B = P(o.X + half, Y), ah = max(1, .04 * s)
+      poly(ctx, [[A[0], A[1] - ah], [B[0], B[1] - ah], [B[0], B[1] + ah], [A[0], A[1] + ah]], fog('#6e655c', f), lw * .8)
+      for (const t of [0, .5, 1]) {
+        const x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t
+        ctx.fillStyle = fog('#e9f3f2', f); ctx.beginPath(); ctx.ellipse(x, y - ah * 2, max(1, .028 * s), max(1.2, .05 * s), 0, 0, TAU); ctx.fill()
+      }
+    }
+    if (o.transformer) {
+      const [cx, cy] = P(o.X + .2, CAM_H - 2.35), rw = max(2, .16 * s), rh = max(3, .32 * s)
+      ctx.fillStyle = fog('#8f979b', f); ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = lw * .8
+      ctx.beginPath(); ctx.roundRect(cx - rw, cy - rh, rw * 2, rh * 2, rw * .5); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = fog('#b9c1c4', f); ctx.fillRect(cx - rw * .7, cy - rh * .8, rw * .4, rh * 1.6)
+    }
+    if (o.lamp) {   // brazo curvo hacia la calle con luminaria
+      const A = P(o.X, CAM_H - 2.55), B = P(o.X - .55, CAM_H - 2.95), C = P(o.X - .95, CAM_H - 2.85)
+      ctx.strokeStyle = fog('#6e655c', f); ctx.lineWidth = max(1.2, .03 * s)
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.quadraticCurveTo(B[0], B[1], C[0], C[1]); ctx.stroke()
+      ctx.fillStyle = fog('#5b5650', f); ctx.beginPath(); ctx.ellipse(C[0], C[1] + .03 * s, max(2, .14 * s), max(1.2, .05 * s), 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = fog('#ffe8a8', f); ctx.beginPath(); ctx.ellipse(C[0], C[1] + .06 * s, max(1.5, .1 * s), max(.8, .025 * s), 0, 0, TAU); ctx.fill()
     }
     ctx.globalAlpha = 1
   }
   function cableEnds(side, o, z) {
-    return [project(side, o.X - .5, CAM_H - 3.02, z), project(side, o.X + .5, CAM_H - 3.02, z)]
+    return [[o.X - .62, CAM_H - 3.36], [o.X, CAM_H - 3.36], [o.X + .62, CAM_H - 3.36], [o.X - .42, CAM_H - 2.8], [o.X + .42, CAM_H - 2.8], [o.X + .1, CAM_H - 2.5]]
+      .map(([X, Y]) => project(side, X, Y, z))
   }
   function drawCables(ctx, side, near, far, zn, zf, f, a) {
     const A = cableEnds(side, near, zn), B = cableEnds(side, far, zf)
     ctx.globalAlpha = a
-    ctx.strokeStyle = fog(PALETTE.cable, f); ctx.lineWidth = max(1.1, .006 * K / zn)
-    for (let i = 0; i < 2; i++) {
+    ctx.strokeStyle = fog(PALETTE.cable, f)
+    for (let i = 0; i < A.length; i++) {
       const [x1, y1] = A[i], [x2, y2] = B[i]
-      const sag = .14 * K * 2 / (zn + zf)
+      const sag = (i === 5 ? .55 : .18 + i * .03) * K * 2 / (zn + zf)
+      ctx.lineWidth = max(1, (i === 5 ? .016 : .007) * K / zn)
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + sag, x2, y2); ctx.stroke()
     }
     ctx.globalAlpha = 1
   }
   function drawHouse(ctx, side, o, z, f, a) {
-    // casa de barrio de dos pisos, techo plano con muro de remate
-    const s = K / z, lw = max(.8, .012 * s)
+    const s = K / z, lw = max(.7, .01 * s)
     const xi = o.X, xo = o.X + o.w, zf = z, zb = z + o.d
-    const g = CAM_H, top = CAM_H - o.wall, mid = CAM_H - o.wall * .52
+    const g = CAM_H, top = CAM_H - o.wall, flo = CAM_H - 1.15
     const P = (X, Y, Z) => project(side, X, Y, Z)
-    const quad = (pts, c, l = lw) => poly(ctx, pts, fog(c, f), l)
-    const sideQ = (z0, z1, y0, y1, c, l) => quad([P(xi, y0, z0), P(xi, y0, z1), P(xi, y1, z1), P(xi, y1, z0)], c, l)
-    const frontQ = (x0, x1, y0, y1, c, l) => quad([P(x0, y0, zf), P(x1, y0, zf), P(x1, y1, zf), P(x0, y1, zf)], c, l)
+    // costado = fachada que da a la calle (u: de cerca a lejos, v: de arriba a abajo)
+    const S = (u0, u1, y0, y1) => (u, v) => P(xi, y0 + (y1 - y0) * v, zf + o.d * (u0 + (u1 - u0) * u))
+    const sideQ = (u0, u1, y0, y1, c, l = lw * .7) => poly(ctx, [S(u0, u1, y0, y1)(0, 0), S(u0, u1, y0, y1)(1, 0), S(u0, u1, y0, y1)(1, 1), S(u0, u1, y0, y1)(0, 1)], fog(c, f), l)
+    const frontQ = (x0, x1, y0, y1, c, l = lw * .7) => poly(ctx, [P(x0, y0, zf), P(x1, y0, zf), P(x1, y1, zf), P(x0, y1, zf)], fog(c, f), l)
     ctx.globalAlpha = a
-    // costado que mira a la carretera (un poco más oscuro)
-    poly(ctx, [P(xi, g, zf), P(xi, g, zb), P(xi, top, zb), P(xi, top, zf)], fog(o.color, min(1, f + .1)), lw)
-    poly(ctx, [P(xi, g, zf), P(xi, g, zb), P(xi, top, zb), P(xi, top, zf)], 'rgba(20,10,30,' + (.22 * (1 - f)).toFixed(3) + ')')
-    sideQ(zf, zb, top, top + .12, o.trim, lw * .7)
-    for (const [y0, y1] of [[top + o.wall * .16, top + o.wall * .36], [mid + o.wall * .1, mid + o.wall * .3]])
-      for (let k = 0; k < 2; k++) {
-        const z0 = zf + o.d * (.16 + k * .45), z1 = z0 + o.d * .24
-        sideQ(z0, z1, y0, y1, PALETTE.win, lw * .7)
+    // muro de la fachada
+    sideQ(0, 1, top, g, o.color, lw)
+    poly(ctx, [P(xi, g, zf), P(xi, g, zb), P(xi, top, zb), P(xi, top, zf)], 'rgba(30,12,30,' + (.16 * (1 - f)).toFixed(3) + ')')
+    sideQ(0, 1, g - .2, g, o.trim)                                 // zócalo
+    sideQ(0, 1, flo - .05, flo + .04, o.trim)                       // entrepiso
+    sideQ(0, 1, top, top + .14, o.trim)                             // remate
+    if (o.shop) {
+      // local abierto con estantes, persiana enrollada arriba, aviso y toldo de rayas
+      mapTex(ctx, SHOP, S(.08, .62, g - .92, g), 0, 1, 0, 1, f, a)
+      { const q = S(.08, .62, g - .92, g); poly(ctx, [q(0, 0), q(1, 0), q(1, 1), q(0, 1)], 'rgba(0,0,0,0)', lw * .7) }
+      sideQ(.07, .63, g - 1.02, g - .92, '#7b8184')
+      mapTex(ctx, SIGNS[o.sign], S(.05, .66, flo - .42, flo - .06), 0, 1, 0, 1, f, a, 10)
+      ctx.globalAlpha = a
+      const aw = (u, v) => { const zz = zf + o.d * (.06 + .58 * u); return P(xi - .36 * v, g - .98 + .22 * v, zz) }
+      mapTex(ctx, AWNINGS[o.awning], aw, 0, 1, 0, 1, f, a, 8)
+      ctx.globalAlpha = a
+      if (o.shutter) mapTex(ctx, SHUTTER, S(.7, .93, g - .95, g), 0, 1, 0, 1, f, a, 3)
+      else { sideQ(.72, .9, g - .9, g, '#5a3a2a'); sideQ(.74, .88, g - .84, g - .5, '#7d5537', lw * .5) }
+      ctx.globalAlpha = a
+    } else {
+      // casa: puerta metálica y ventana con reja
+      sideQ(.12, .32, g - .95, g, o.seed > .5 ? '#2c3e50' : '#6b3a26')
+      mapTex(ctx, BARS, S(.45, .78, g - .85, g - .3), 0, 1, 0, 1, f, a, 4)
+      ctx.globalAlpha = a
+      if (o.shutter) mapTex(ctx, SHUTTER, S(.8, .97, g - .95, g), 0, 1, 0, 1, f, a, 3)
+      ctx.globalAlpha = a
+    }
+    // segundo piso (y tercero si lo hay): ventanas con reja y a veces balcón
+    for (let fl = flo - .16; fl - .7 > top + .1; fl -= 1.0) {
+      for (const [u0, u1] of [[.12, .38], [.56, .82]]) mapTex(ctx, BARS, S(u0, u1, fl - .72, fl - .12), 0, 1, 0, 1, f, a, 4)
+      ctx.globalAlpha = a
+      if (o.balcony) {
+        const bal = (u, v) => P(xi - .28 * (1 - v * 0), fl - .32 + .32 * v, zf + o.d * (.08 + .8 * u))
+        poly(ctx, [bal(0, 1), bal(1, 1), P(xi, fl, zf + o.d * .88), P(xi, fl, zf + o.d * .08)], fog('#5d4c44', f), lw * .7)
+        ctx.strokeStyle = fog(PALETTE.ink, f); ctx.lineWidth = max(.7, .008 * s)
+        for (let k = 0; k <= 10; k++) { const t = k / 10, p1 = bal(t, 0), p2 = bal(t, 1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
+        const r0 = bal(0, 0), r1 = bal(1, 0); ctx.lineWidth = max(1, .016 * s); ctx.beginPath(); ctx.moveTo(r0[0], r0[1]); ctx.lineTo(r1[0], r1[1]); ctx.stroke()
       }
-    // fachada
+    }
+    // fachada frontal (culata) que mira a la cámara
     frontQ(xi, xo, g, top, o.color, lw)
-    frontQ(xi, xo, top, top + .12, o.trim, lw * .7)
-    frontQ(xi, xo, mid - .03, mid + .05, o.trim, lw * .6)          // franja del entrepiso
-    const ww = o.w * .24
-    frontQ(xi + o.w * .14, xi + o.w * .14 + ww, top + o.wall * .16, top + o.wall * .36, PALETTE.win, lw * .7)
-    frontQ(xo - o.w * .14 - ww, xo - o.w * .14, top + o.wall * .16, top + o.wall * .36, PALETTE.win, lw * .7)
-    const dx = o.win > .5 ? xi + o.w * .16 : xo - o.w * .4
-    frontQ(dx, dx + o.w * .24, g, mid + o.wall * .14, PALETTE.win, lw * .7)
-    const wx = o.win > .5 ? xo - o.w * .4 : xi + o.w * .16
-    frontQ(wx, wx + o.w * .24, mid + o.wall * .1, mid + o.wall * .3, PALETTE.win, lw * .7)
+    poly(ctx, [P(xi, g, zf), P(xo, g, zf), P(xo, top, zf), P(xi, top, zf)], 'rgba(255,255,255,' + (.08 * (1 - f)).toFixed(3) + ')')
+    frontQ(xi, xo, top, top + .14, o.trim)
+    frontQ(xi, xo, g - .2, g, o.trim)
+    if (o.wall > 2.6) frontQ(xi + o.w * .3, xi + o.w * .55, top + .4, top + .85, PALETTE.win)
+    // techo: tanque de agua y varillas a la vista
+    if (o.tank) {
+      const [cx, cy] = P(xi + o.w * .45, top, zf + o.d * .55), rw = max(2, .2 * s), rh = max(3, .3 * s)
+      ctx.fillStyle = fog('#20262b', f); ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = lw * .7
+      ctx.beginPath(); ctx.roundRect(cx - rw, cy - rh, rw * 2, rh, rw * .35); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = fog('#3f4a52', f); ctx.beginPath(); ctx.ellipse(cx, cy - rh, rw, rw * .28, 0, 0, TAU); ctx.fill()
+    }
+    if (o.rebar) {
+      ctx.strokeStyle = fog('#5a3d2c', f); ctx.lineWidth = max(.7, .008 * s)
+      for (const [u, X] of [[.02, xi], [.98, xi], [.02, xo]]) {
+        const [x, y] = P(X, top, zf + o.d * u)
+        for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x + k * .02 * s, y); ctx.lineTo(x + k * .03 * s, y - .28 * s); ctx.stroke() }
+      }
+    }
     ctx.globalAlpha = 1
   }
+
   function drawSide(ctx, side, n, cyc, phase) {
     if (!n) return
     const list = sideObjects(side, n)
     const L = Z_FAR - Z_NEAR
     const items = list.map(o => {
-      const p = frac(o.j / n + phase * cyc + side * .5 / n)      // 0 lejos → 1 cerca
+      const p = frac(o.off + phase * cyc + side * .37 / n)      // 0 lejos → 1 cerca
       return { o, p, z: Z_FAR - p * L }
     })
-    const look = it => ({ f: .82 * Math.pow(clamp((it.z - 2) / (Z_FAR - 2), 0, 1), .6), a: smooth(0, .07, it.p) * (1 - smooth(.9, .995, it.p)) })
+    const look = it => ({ f: .82 * Math.pow(clamp((it.z - 2) / (Z_FAR - 2), 0, 1), .6), a: smooth(0, .07, it.p) })
+    // de lejos a cerca: casas y postes intercalados por profundidad
+    items.sort((a, b) => a.p - b.p)
+    for (const it of items) {
+      const { f, a } = look(it)
+      if (a <= 0) continue
+      if (it.o.type === 'pole') drawPole(ctx, side, it.o, it.z, f, a)
+      else drawHouse(ctx, side, it.o, it.z, f, a)
+    }
     // cables entre postes consecutivos (con el siguiente poste que viene detrás, también a través del borde)
     const poles = items.filter(it => it.o.type === 'pole').sort((a, b) => b.p - a.p)
     for (let i = 0; i < poles.length; i++) {
@@ -250,13 +393,6 @@ void main(){
       const zf = Z_FAR - nx.p * L
       const lk = look(near), lf = look({ z: zf, p: max(0, nx.p) })
       drawCables(ctx, side, near.o, nx.o, near.z, zf, (lk.f + lf.f) / 2, min(lk.a, smooth(-.1, .03, nx.p)))
-    }
-    items.sort((a, b) => a.p - b.p)
-    for (const it of items) {
-      const { f, a } = look(it)
-      if (a <= 0) continue
-      if (it.o.type === 'pole') drawPole(ctx, side, it.o, it.z, f, a)
-      else drawHouse(ctx, side, it.o, it.z, f, a)
     }
   }
 
@@ -318,9 +454,10 @@ void main(){
     view(ctx)
     drawSide(ctx, 0, round(p.side), cyc.obj, phase)
     drawSide(ctx, 1, round(p.side), cyc.obj, phase)
-    // detrás de la cresta del horizonte
-    ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(-1200, HORIZON - 2, 4600, 3000)
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = .16
+    // la carretera queda delante de las casas y los postes
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.beginPath(); ctx.moveTo(254, 2164); ctx.lineTo(1969, 2164); ctx.lineTo(1993 + .513 * (3800 - 2210), 3800); ctx.lineTo(225 - .624 * (3800 - 2210), 3800); ctx.closePath(); ctx.fill()
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = .07
     ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, CW, CH)
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
     view(ctx)
