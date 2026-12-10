@@ -9,7 +9,7 @@ const CW = W + M * 2, CH = H + M * 2
 const BASE = new URL('./', import.meta.url).href
 
 export const defaults = {
-  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, hillSize: 1, hillHeight: 1.8, hillWidth: 1, hillTri: 0, zoom: 1, duration: 20,
+  speed: 1, wheel: 1, susp: 5, blur: .45, lines: .35, clouds: 1, side: 4, hillSize: 1, hillHeight: 1.8, hillWidth: 1, hillTri: 0, peakWidth: 180, zoom: 1, duration: 20,
   doppler: .35, fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0, pastel: 0
 }
 
@@ -499,16 +499,20 @@ void main(){
     }
   }
 
-  // montañitas triangulares con el verde y la línea del diseño: cara iluminada y cara en sombra
-  function drawPeaks(ctx, left, x, base, w, h) {
-    const peaks = [[0, .62, .2, 1], [.3, 1, .62, .68], [-.15, .4, .05, .8]]
+  // montañitas triangulares en fila, una al lado de la otra (sin superponerse), desde el borde del póster
+  function drawPeaks(ctx, left, x, base, w, h, pw) {
+    const heights = [1, .78, .9, .68, .84, .72]
+    const n = max(1, Math.ceil(w / pw - .05))
     ctx.save(); ctx.lineJoin = 'round'
-    for (const [a, b, pk, hh] of peaks) {
-      const X = u => left ? x + u * w : x + (1 - u) * w
-      const top = [X(pk), base - h * hh], L = [X(a), base], R = [X(b), base]
+    for (let i = 0; i < n; i++) {
+      const hh = h * heights[i % heights.length]
+      const a = i * pw, b = a + pw, pk = a + pw / 2
+      const X = u => left ? x + u : x + w - u
+      const top = [X(pk), base - hh], L = [X(a), base], R = [X(b), base]
       ctx.beginPath(); ctx.moveTo(...L); ctx.lineTo(...top); ctx.lineTo(...R); ctx.closePath()
       ctx.fillStyle = '#7a8a10'; ctx.fill()
-      ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...(left ? R : L)); ctx.lineTo(X(pk + (left ? .06 : -.06) * (b - a)), base); ctx.closePath()
+      // cara en sombra (la que mira hacia la carretera)
+      ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...R); ctx.lineTo(X(pk + pw * .08), base); ctx.closePath()
       ctx.fillStyle = '#5f6c0c'; ctx.fill()
       ctx.beginPath(); ctx.moveTo(...L); ctx.lineTo(...top); ctx.lineTo(...R)
       ctx.strokeStyle = '#1d1a10'; ctx.lineWidth = 3; ctx.stroke()
@@ -591,7 +595,7 @@ void main(){
       const sx = left ? max(0, -b.x) : 0, sw = left ? b.img.width - sx : min(b.img.width, 2160 - b.x)   // solo la parte dentro del PSD
       const w = sw * p.hillSize * p.hillWidth, h = b.img.height * p.hillSize * p.hillHeight
       const x = left ? b.x + sx : 2160 - w, base = b.y + b.img.height
-      if (p.hillTri) drawPeaks(sc, left, x, base, w, h)
+      if (p.hillTri) drawPeaks(sc, left, x, base, w, h, p.peakWidth * p.hillSize)
       else sc.drawImage(b.img, sx, 0, sw, b.img.height, x, base - h, w, h)
     }
     // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:

@@ -22,7 +22,7 @@ const groups = [
     ['susp','Suspensión (px)',0,16,.5], ['blur','Desenfoque de movimiento',0,1,.01], ['doppler','Estiramiento por velocidad (escenario)',0,1,.01],
     ['lines','Líneas de velocidad',0,1,.01]]],
   ['Entorno', [['clouds','Nubes hacia el frente (pasadas por loop)',0,3,1], ['side','Cuadras de barrio (casas y postes)',0,8,1],
-    ['hillSize','Montañitas: tamaño',.4,2.2,.01], ['hillHeight','Montañitas: altura',.4,3.5,.01], ['hillWidth','Montañitas: ancho',.3,3,.01],
+    ['hillSize','Montañitas: tamaño',.4,2.2,.01], ['hillHeight','Montañitas: altura',.4,3.5,.01], ['hillWidth','Montañitas: ancho de la fila',.3,3,.01], ['peakWidth','Triangulares: ancho de cada pico',40,600,1],
     ['zoom','Distancia del bus (zoom)',.72,1.3,.01]]],
   ['Efectos', [['fisheye','Ojo de pez',0,1,.01], ['swirl','Remolino',0,1,.01], ['waves','Ondas',0,1,.01],
     ['pulse','Pulso',0,1,.01], ['rgb','Separación RGB',0,1,.01]]],
@@ -56,7 +56,7 @@ for (const [section,controls] of groups) {
 {
   const box=document.createElement('div'); box.className='y-btns'
   box.innerHTML='<button type="button" class="cam-btn" id="hillOrig" aria-pressed="true">MONTAÑAS ORIGINALES</button><button type="button" class="cam-btn" id="hillTri" aria-pressed="false">TRIANGULARES</button>'
-  inputs.hillWidth.input.closest('label').after(box)
+  inputs.peakWidth.input.closest('label').after(box)
   const set=t=>{ settings.hillTri=t?1:0; $('hillOrig').setAttribute('aria-pressed',String(!t)); $('hillTri').setAttribute('aria-pressed',String(t)) }
   $('hillOrig').onclick=()=>set(false); $('hillTri').onclick=()=>set(true)
 }
