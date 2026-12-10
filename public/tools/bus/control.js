@@ -1,4 +1,4 @@
-import { createRenderer } from './scene.js'
+import { createRenderer } from './psd-scene.js'
 const $ = id => document.getElementById(id);
 function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
 $('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
@@ -14,7 +14,8 @@ function fitStage(){
   w=Math.max(120,Math.floor(w));h=Math.max(160,Math.floor(h));
   viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
 addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
-const settings = { zoom: 91, height: 0, bounce: 4, duration: 6, laps: 1, light: 48, grain: 10, mint: 53, saturation: 127 }
+const settings = { zoom: 100, height: 0, bounce: 2, duration: 6, laps: 1, grain: 0, saturation: 100, hue: 0, contrast: 100, posterize: 0,
+  posts: 3, clouds: 60, fisheye: 0, swirl: 0, waves: 0, ripple: 0, pulse: 0, chromatic: 0, busWarp: 0 }
 const canvas = $('poster')
 let render
 try {
@@ -32,16 +33,28 @@ const groups = [
   ]],
   ['Recorrido', [
     ['duration','Duración del loop',3,20,1,' s'],
-    ['laps','Vueltas por loop',1,4,1,'']
+    ['laps','Vueltas por loop',1,4,1,''],
+    ['posts','Postes por lado',0,8,1,''],
+    ['clouds','Movimiento de nubes',0,100,1,'%']
+  ]],
+  ['Distorsión', [
+    ['fisheye','Ojo de pez',-80,150,1,'%'],
+    ['swirl','Remolino',-100,100,1,'%'],
+    ['waves','Ondas',0,100,1,'%'],
+    ['ripple','Ondas radiales',0,100,1,'%'],
+    ['pulse','Pulso del escenario',0,100,1,'%'],
+    ['chromatic','Separación RGB',0,100,1,'%'],
+    ['busWarp','Distorsionar también el bus',0,100,1,'%']
   ]]
 ]
 const colorControls = [
-  ['mint','Verde del cielo',0,100,1,'%'],
-  ['saturation','Saturación',0,175,1,'%']
+  ['hue','Tono / Hue',-180,180,1,'°'],
+  ['saturation','Saturación',0,200,1,'%'],
+  ['contrast','Contraste',60,180,1,'%']
 ]
 if (canvas.getContext('webgl2')) {
   colorControls.push(
-    ['light','Sombras de paso',0,100,1,'%'],
+    ['posterize','Bloques de color',0,12,1,''],
     ['grain','Grano',0,60,1,'']
   )
 }

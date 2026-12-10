@@ -1,0 +1,11 @@
+{
+  "source": "BUS2.psd",
+  "sourceSize": [2160, 2880],
+  "posterSize": [1080, 1440],
+  "description": "Raster layers extracted directly from the user supplied PSD, preserving alpha and original placement. No generated replacement artwork.",
+  "layers": {
+    "environment.png": {"index": 1, "bounds": [-274, 0, 2432, 3007]},
+    "bus.png": {"index": 4, "bounds": [156, 388, 1976, 2816]},
+    "clouds.png": {"index": 5, "bounds": [-253, -322, 2314, 904]}
+  }
+}
