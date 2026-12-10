@@ -31,6 +31,7 @@ const DASH_PERIOD = DASH_U0 - 1 / (2728 - ROAD_VY)
 const ASPHALT_TOP = 2240
 // ── elementos laterales: aparecen en el horizonte junto a los bordes del bus ──
 const HORIZON = 2168, VPX = [196, 1966], K = 900, CAM_H = 1
+const BUSH_TALL = 1.8
 const Z_FAR = 40, Z_NEAR = -4, Z_CLIP = .15
 // ── nubes: profundidad (z = 1 en su posición del PSD) y punto de fuga del cielo ──
 const CLOUD_VP = [1080, 2050], CLOUD_DZ = 2.2
@@ -557,6 +558,11 @@ void main(){
       sc.drawImage(c.img, CLOUD_VP[0] + (c.x - CLOUD_VP[0]) * k, CLOUD_VP[1] + (c.y - CLOUD_VP[1]) * k, c.w * k, c.h * k)
     }
     sc.globalAlpha = 1
+    // montañitas del horizonte, más altas (crecen desde su base), detrás de casas y postes
+    for (const b of bushes) {
+      const h = b.img.height * BUSH_TALL
+      sc.drawImage(b.img, b.x, b.y + b.img.height - h, b.img.width, h)
+    }
     // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:
     // se promedian varias muestras dentro del obturador, todas en la misma fase del loop
     const n = p.blur > 0 && p.speed > 0 ? clamp(round(6 + p.blur * 12), 2, 18) : 1
@@ -573,10 +579,8 @@ void main(){
       }
     }
     ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
-    // capa superior: montañitas siempre visibles y la sombra del bus
+    // capa superior: sombra del bus
     vc.setTransform(1, 0, 0, 1, 0, 0); vc.clearRect(0, 0, CW, CH)
-    view(vc)
-    for (const b of bushes) vc.drawImage(b.img, b.x, b.y)
     busView(vc)
     vc.drawImage(shadowA, meta.shadow.x, meta.shadow.y)
 
