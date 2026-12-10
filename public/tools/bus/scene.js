@@ -9,7 +9,7 @@ const CW = W + M * 2, CH = H + M * 2
 const BASE = new URL('./', import.meta.url).href
 
 export const defaults = {
-  speed: 1, wheel: 1, susp: 5, clouds: 1, side: 4, zoom: 1, duration: 20,
+  speed: 1, wheel: 1, susp: 5, blur: .6, lines: .35, clouds: 1, side: 4, zoom: 1, duration: 20,
   fisheye: 0, swirl: 0, waves: 0, pulse: 0, rgb: 0, fxBus: 0
 }
 
@@ -32,6 +32,17 @@ const ASPHALT_TOP = 2240
 // ── elementos laterales: aparecen en el horizonte junto a los bordes del bus ──
 const HORIZON = 2168, VPX = [196, 1966], K = 900, CAM_H = 1
 const Z_FAR = 40, Z_NEAR = .9
+// ── nubes: profundidad (z = 1 en su posición del PSD) y punto de fuga del cielo ──
+const CLOUD_VP = [1080, 2050], CLOUD_DZ = 2.2
+const CLOUD_Q0 = [.7, .74, .6, .66, .63]
+// ── líneas de velocidad: salen del punto de fuga, detrás del bus ──
+const LINE_C = [1080, 1900]
+const LINES = (() => {
+  const r = seeded(4410)
+  return Array.from({ length: 84 }, (_, i) => ({
+    a: (i / 84) * TAU + (r() - .5) * .07, off: r(), rate: 1 + (r() < .35 ? 1 : 0),
+    w: .7 + r() * 1.6, len: .18 + r() * .4, op: .25 + r() * .5 }))
+})()
 const HAZE = [216, 96, 104]
 const PALETTE = { walls: ['#f2c230', '#f28fa6', '#2fb3bd', '#efe4d2', '#ff6a3d'], trims: ['#d9271c', '#1f5fae', '#f7f1e6', '#123a44'],
   win: '#123a44', ink: '#1b1414', pole: '#3b3431', poleLit: '#6d625c', insul: '#d9f1f2', cable: '#1b1414' }
@@ -59,9 +70,9 @@ export async function createRenderer(out) {
     for (let r = 0; r < t.h; r++) t.v[r] = TR * acos(clamp((t.y + r + .5 - TYC) / TR, -1, 1))
   }
 
-  const sceneCv = canvas(CW, CH), busCv = canvas(CW, CH), objCv = canvas(CW, CH)
-  const sc = sceneCv.getContext('2d'), bc = busCv.getContext('2d'), oc = objCv.getContext('2d')
-  for (const c of [sc, bc, oc]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high' }
+  const sceneCv = canvas(CW, CH), busCv = canvas(CW, CH), objCv = canvas(CW, CH), accCv = canvas(CW, CH)
+  const sc = sceneCv.getContext('2d'), bc = busCv.getContext('2d'), oc = objCv.getContext('2d'), ac = accCv.getContext('2d')
+  for (const c of [sc, bc, oc, ac]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high' }
   // grano para los postes y casas (como el del fondo)
   const noise = canvas(256, 256), nctx = noise.getContext('2d'), nd = nctx.createImageData(256, 256), rnd = seeded(58)
   for (let i = 0; i < nd.data.length; i += 4) { const n = rnd() * 255; nd.data.set([n, n, n, 255], i) }
@@ -129,6 +140,7 @@ void main(){
       road, obj,
       tires: tires.map(t => round(tread * T / t.tileH)),
       clouds: round(p.clouds),
+      lines: p.speed > 0 ? max(1, round(p.speed * T * .55)) : 0,
       susp: [max(1, round(T * .85)), max(1, round(T * 1.9))],
       pulse: max(1, round(T * .75)), waves: max(1, round(T / 4))
     }
@@ -230,7 +242,7 @@ void main(){
       const p = frac(o.j / n + phase * cyc + side * .5 / n)      // 0 lejos → 1 cerca
       return { o, p, z: Z_FAR - p * L }
     })
-    const look = it => ({ f: .82 * Math.pow(clamp((it.z - 2) / (Z_FAR - 2), 0, 1), .6), a: smooth(0, .07, it.p) })
+    const look = it => ({ f: .82 * Math.pow(clamp((it.z - 2) / (Z_FAR - 2), 0, 1), .6), a: smooth(0, .07, it.p) * (1 - smooth(.9, .995, it.p)) })
     // cables entre postes consecutivos (con el siguiente poste que viene detrás, también a través del borde)
     const poles = items.filter(it => it.o.type === 'pole').sort((a, b) => b.p - a.p)
     for (let i = 0; i < poles.length; i++) {
@@ -274,6 +286,48 @@ void main(){
     }
   }
 
+  function drawDashes(ctx, phase, cyc) {
+    // líneas de la carretera que vienen hacia la cámara
+    const shiftU = frac(phase * cyc.road) * DASH_PERIOD
+    for (let k = -2; k < 8; k++) {
+      const uTop = DASH_U0 + k * DASH_PERIOD - shiftU, uBot = uTop - DASH_LEN
+      if (uTop <= 0) continue
+      let y0 = ROAD_VY + 1 / uTop
+      const y1 = uBot > 1 / 2400 ? ROAD_VY + 1 / uBot : 3700
+      y0 = max(y0, ASPHALT_TOP)
+      if (y1 <= y0 || y0 > 3600) continue
+      const yy1 = min(y1, 3480 - 300)
+      ctx.drawImage(dash, 0, y0 - meta.dash.y, dash.width, yy1 - y0, meta.dash.x, y0, dash.width, yy1 - y0)
+    }
+  }
+  function drawSpeedLines(ctx, phase, p, cyc) {
+    if (!(p.lines > 0) || !cyc.lines) return
+    ctx.lineCap = 'round'
+    for (const l of LINES) {
+      const q = frac(l.off + phase * cyc.lines * l.rate)
+      const r = 260 * Math.pow(16, q)
+      const al = p.lines * l.op * smooth(0, .22, q) * (1 - smooth(.78, 1, q))
+      if (al <= .003) continue
+      const dx = cos(l.a), dy = sin(l.a), r2 = r * (1 + l.len * (.5 + p.lines))
+      ctx.strokeStyle = 'rgba(255,248,236,' + al.toFixed(3) + ')'
+      ctx.lineWidth = l.w * (1.2 + r / 520)
+      ctx.beginPath(); ctx.moveTo(LINE_C[0] + dx * r, LINE_C[1] + dy * r); ctx.lineTo(LINE_C[0] + dx * r2, LINE_C[1] + dy * r2); ctx.stroke()
+    }
+  }
+  function drawMoving(ctx, phase, p, cyc, view) {
+    view(ctx)
+    drawSide(ctx, 0, round(p.side), cyc.obj, phase)
+    drawSide(ctx, 1, round(p.side), cyc.obj, phase)
+    // detrás de la cresta del horizonte
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(-1200, HORIZON - 2, 4600, 3000)
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = .16
+    ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, CW, CH)
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
+    view(ctx)
+    drawSpeedLines(ctx, phase, p, cyc)
+    drawDashes(ctx, phase, cyc)
+  }
+
   function render(phase, p) {
     phase = frac(phase)
     const cyc = rhythm(p)
@@ -285,42 +339,37 @@ void main(){
     sc.fillStyle = '#000'; sc.fillRect(0, 0, CW, CH)
     view(sc)
     sc.drawImage(bg, meta.bg.x, meta.bg.y)
-    // nubes: deriva lateral con paralaje (las grandes van más rápido)
-    for (const c of clouds) {
-      const span = 3060 + c.w, left = -420 - c.w
-      const shift = frac(phase * cyc.clouds) * span
-      let x = left + ((c.x - shift - left) % span + span) % span
-      sc.drawImage(c.img, x, c.y)
-      if (x + span < 2600) sc.drawImage(c.img, x + span, c.y)
+    // nubes: vienen hacia el frente desde detrás del bus, crecen y se abren (paralaje en profundidad)
+    // cada forma tiene tres copias separadas un tercio del recorrido: en la fase 0 las otras dos están ocultas detrás del bus
+    for (let j = 0; j < clouds.length * (cyc.clouds ? 3 : 1); j++) {
+      const i = j % clouds.length, c = clouds[i], q0 = CLOUD_Q0[i % CLOUD_Q0.length]
+      const q = frac(q0 + phase * cyc.clouds + floor(j / clouds.length) / 3)
+      const z = 1 + (q0 - q) * CLOUD_DZ, k = 1 / z
+      const alpha = cyc.clouds ? smooth(0, .14, q) * (1 - smooth(.93, 1, q)) : 1
+      if (alpha <= 0 || k > 14) continue
+      sc.globalAlpha = alpha
+      sc.drawImage(c.img, CLOUD_VP[0] + (c.x - CLOUD_VP[0]) * k, CLOUD_VP[1] + (c.y - CLOUD_VP[1]) * k, c.w * k, c.h * k)
     }
+    sc.globalAlpha = 1
     for (const b of bushes) sc.drawImage(b.img, b.x, b.y)
-    // postes y casas (delante de los arbustos del borde)
-    oc.setTransform(1, 0, 0, 1, 0, 0); oc.clearRect(0, 0, CW, CH)
-    view(oc)
-    drawSide(oc, 0, round(p.side), cyc.obj, phase)
-    drawSide(oc, 1, round(p.side), cyc.obj, phase)
-    oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-atop'; oc.globalAlpha = .16
-    oc.fillStyle = grainPattern; oc.fillRect(0, 0, CW, CH)
-    oc.globalAlpha = 1; oc.globalCompositeOperation = 'source-over'
-    sc.save()
-    sc.beginPath()
-    sc.rect(-800, -800, 3800, HORIZON - 2 + 800)        // detrás de la cresta del horizonte
-    sc.clip()
-    sc.setTransform(1, 0, 0, 1, 0, 0); sc.drawImage(objCv, 0, 0)
-    sc.restore()
-    view(sc)
-    // líneas de la carretera que vienen hacia la cámara
-    const shiftU = frac(phase * cyc.road) * DASH_PERIOD
-    for (let k = -2; k < 8; k++) {
-      const uTop = DASH_U0 + k * DASH_PERIOD - shiftU, uBot = uTop - DASH_LEN
-      if (uTop <= 0) continue
-      let y0 = ROAD_VY + 1 / uTop
-      const y1 = uBot > 1 / 2400 ? ROAD_VY + 1 / uBot : 3700
-      y0 = max(y0, ASPHALT_TOP)
-      if (y1 <= y0 || y0 > 3600) continue
-      const yy1 = min(y1, 3480 - 300)
-      sc.drawImage(dash, 0, y0 - meta.dash.y, dash.width, yy1 - y0, meta.dash.x, y0, dash.width, yy1 - y0)
+    // capa en movimiento (postes, casas, líneas de velocidad y de la carretera) con desenfoque de movimiento:
+    // se promedian varias muestras dentro del obturador, todas en la misma fase del loop
+    const n = p.blur > 0 && p.speed > 0 ? clamp(round(6 + p.blur * 12), 2, 18) : 1
+    const shutter = p.blur * 2.4 / (p.duration * 60)
+    ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
+    ac.clearRect(0, 0, CW, CH)
+    for (let k = 0; k < n; k++) {
+      const target = n > 1 ? oc : ac
+      if (n > 1) { oc.setTransform(1, 0, 0, 1, 0, 0); oc.clearRect(0, 0, CW, CH) }
+      drawMoving(target, phase - (n > 1 ? shutter * k / (n - 1) : 0), p, cyc, view)
+      if (n > 1) {
+        ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalCompositeOperation = 'lighter'; ac.globalAlpha = 1 / n
+        ac.drawImage(objCv, 0, 0)
+      }
     }
+    ac.globalCompositeOperation = 'source-over'; ac.globalAlpha = 1
+    sc.setTransform(1, 0, 0, 1, 0, 0); sc.drawImage(accCv, 0, 0)
+    view(sc)
     sc.globalCompositeOperation = 'multiply'
     sc.drawImage(shadow, meta.shadow.x, meta.shadow.y)
     sc.globalCompositeOperation = 'source-over'
