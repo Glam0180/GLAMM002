@@ -1,5 +1,25 @@
 const tau = Math.PI * 2
 
+export function drawEyes(c, head, s, chew) {
+  c.save()
+  c.translate(head.x, head.y)
+  c.rotate(head.feelers)
+  c.scale(s.size / 100, s.size / 100)
+  for (const side of [-1, 1]) {
+    c.save()
+    c.translate(28 - 4 * chew, side * 15)
+    c.rotate(-head.feelers)
+    for (const [x,y,r,ink] of [[0,0,6.4,'#050506'],[-2,-2.6,2.7,'white'],[2,1.6,1.1,'white']]) {
+      c.beginPath()
+      c.fillStyle = ink
+      c.arc(x,y,r,0,tau)
+      c.fill()
+    }
+    c.restore()
+  }
+  c.restore()
+}
+
 export function drawBug(c, points, t, s, chew) {
   const scale = s.size / 100
   const hue = s.color - 135

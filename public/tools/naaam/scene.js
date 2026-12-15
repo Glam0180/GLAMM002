@@ -1,8 +1,42 @@
-import {drawBug} from './oruga.js'
-export const defaults={size:125,segments:8,width:100,shape:42,color:135,screen:76,
-  speed:510,bite:30,roughness:75,delay:2.5,duration:10,wind:65,grain:0,light:0,flicker:65,rate:8,
-  hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
+import {drawBug,drawEyes} from './oruga.js'
+export const defaults={size:98,segments:8,width:92,shape:31,color:272,screen:40,
+  speed:510,bite:55,roughness:75,delay:2.5,duration:11,wind:32,grain:0,light:0,flicker:37,rate:9,
+  hue:89,saturation:200,contrast:107,split:0,dots:0,wave:0,sketch:65}
 const W=1080,H=1440,TAU=Math.PI*2
+// Contours sampled in half-resolution artwork coordinates. Only the ink moves.
+const clouds=[
+  [[78,-3],[78,6],[82,10],[96,6],[92,16],[100,15],[97,21],[18,80],[84,42],[146,-3]],
+  [[115,0],[110,3],[111,8],[115,9]],[[121,2],[122,5]],
+  [[220,-3],[213,7],[208,20],[209,29],[217,35],[229,31],[225,39],[227,42],[235,40],[235,48],[230,54],[142,130],[202,93],[257,51],[267,45],[240,78],[354,-4]],
+  [[259,1],[252,6],[251,12],[256,16]],[[272,21],[270,25],[272,29]],
+  [[-4,274],[9,265],[20,264],[12,275],[11,282],[17,287],[24,286],[35,278],[44,275],[42,285],[98,264],[162,234],[119,254],[60,288],[-4,326]],
+  [[11,293],[8,296],[10,302]],[[18,296],[19,299]]
+]
+function sketchClouds(ctx,clock,strength){
+  if(!strength)return
+  const tick=Math.floor(clock*8)%5
+  ctx.save()
+  ctx.scale(2,2)
+  ctx.lineCap=ctx.lineJoin='round'
+  ctx.strokeStyle='#100d1c'
+  for(let pass=0;pass<2;pass++){
+    ctx.globalAlpha=Math.min(1,strength*(pass ? .006 : .013))
+    ctx.lineWidth=pass ? .8 : 1.55
+    let seed=19*tick+pass*97
+    const wobble=()=>Math.sin(++seed*49.33)*(pass?4:2.6)*strength/100
+    for(const path of clouds){
+      ctx.beginPath()
+      ctx.moveTo(path[0][0]+wobble(),path[0][1]+wobble())
+      for(let i=1;i<path.length;i++){
+        const [x,y]=path[i-1],dx=path[i][0]-x,dy=path[i][1]-y
+        const n=Math.ceil(Math.hypot(dx,dy)/6)
+        for(let j=1;j<=n;j++)ctx.lineTo(x+dx*j/n+wobble(),y+dy*j/n+wobble())
+      }
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const route=u=>({x:540+338*Math.cos(TAU*u),y:805+360*Math.sin(TAU*u)+94*Math.sin(TAU*3*u)})
 function mouth(p,s){
@@ -171,8 +205,15 @@ export function createScene(canvas,sky,plant,makeCanvas){
     const delta=angle-head.feelers
     const turn=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-9*dt))
     head.feelers+=Math.max(-7*dt,Math.min(7*dt,turn))
-    if(d<1)return
-    const travel=Math.min(d,s.speed*dt)
+    // Keep the real pointer ahead of the feelers, even at larger body sizes.
+    const gap=1.06*s.size+22
+    if(d<gap){
+      const shift=Math.min((gap-d)*(1-Math.exp(-12*dt)),s.speed*dt)
+      const dx=shift*Math.cos(angle),dy=shift*Math.sin(angle)
+      for(const p of [head,...trail]){p.x-=dx;p.y-=dy}
+      return
+    }
+    const travel=Math.min(d-gap,s.speed*dt)
     if(!travel)return
     const steps=Math.ceil(travel/Math.min(10,s.bite*.6))
     for(let i=0;i<steps;i++){
@@ -228,6 +269,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     displayTime=time
     rebuild(s)
     frame.drawImage(sky,0,0)
+    sketchClouds(frame,clock%s.duration,s.sketch)
     ground(s,clock/s.duration)
     flicker(s)
     frame.drawImage(leaves.canvas,0,0)
@@ -241,6 +283,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
       channel.fillRect(0,0,W,H)
       channel.restore()
     }
+    drawEyes(channel,head,s,chew)
     frame.drawImage(channel.canvas,0,0)
     if(s.dots){frame.globalAlpha=s.dots/100;frame.fillStyle=pattern;frame.fillRect(0,0,W,H);frame.globalAlpha=1}
     let source=frame.canvas
