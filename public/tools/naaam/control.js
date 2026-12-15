@@ -57,8 +57,14 @@ const groups=[
     ['delay','Espera rebrote',0.5,3.5,0.1,' s'],
     ['duration','Loop automático',4,20,1,' s']
   ]],
+  ['Pájaros',[
+    ['birdSize','Tamaño',12,110,1,' px'],
+    ['birdCount','Cantidad',0,28,1,''],
+    ['birdSpeed','Velocidad',0,300,5,'%'],
+    ['birds','Opacidad',0,100,1,'%']
+  ]],
   ['Fondo',[
-    ['birds','Pájaros',0,100,1,'%'],
+    ['breeze','Brisa en las hojas',0,100,1,'%'],
     ['sketch','Scribble nubes',0,100,1,'%'],
     ['flicker','Trama parpadeante',0,100,1,'%'],
     ['rate','Ritmo de trama',1,16,1,' fps']

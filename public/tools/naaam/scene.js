@@ -1,8 +1,8 @@
 import {drawBug,drawEyes} from './oruga.js'
 export const defaults={size:85,segments:8,width:92,shape:31,color:272,screen:40,
   speed:380,bite:55,roughness:75,delay:2.5,duration:11,wind:69,grain:9,light:82,flicker:26,rate:13,
-  hue:89,saturation:200,contrast:107,split:0,dots:13,wave:0,sketch:65,
-  tickerOn:true,weight:0,birds:80,
+  hue:89,saturation:200,contrast:107,split:0,dots:13,wave:0,sketch:65,breeze:38,
+  tickerOn:true,weight:0,birds:80,birdSize:46,birdCount:8,birdSpeed:100,
   font:'Anton',ink:'#101010',wide:100,tall:205,tracking:2,gap:54,level:548,cycles:2,opacity:100}
 const W=1080,H=1440,TAU=Math.PI*2
 // Contours sampled in half-resolution artwork coordinates. Only the ink moves.
@@ -14,32 +14,52 @@ const clouds=[
   [[-4,274],[9,265],[20,264],[12,275],[11,282],[17,287],[24,286],[35,278],[44,275],[42,285],[98,264],[162,234],[119,254],[60,288],[-4,326]],
   [[11,293],[8,296],[10,302]],[[18,296],[19,299]]
 ]
-function flock(ctx,phase,s){
-  if(!s.birds)return
+// Stable individual flight paths. Live time runs freely across poster cycles.
+function flock(ctx,time,s,loopPhase){
+  if(!s.birds||!s.birdCount)return
+  const period=s.duration*s.birdSpeed/100
+  const u=loopPhase??0
+  const blend=u*u*(3-2*u)
   ctx.save()
-  ctx.strokeStyle='#121122'
-  ctx.lineCap='round'
-  // Wrap outside the frame. Integer wing beats keep the export seam continuous.
-  for(const [offset,level,slope,count] of [[.29,257,.28,5],[.74,646,.48,3]]){
-    const x=((phase+offset)%1)*1320-60
-    for(let i=0;i<count;i++){
-      const side=i%2?1:-1
-      const wing=7+2*Math.cos(i*2.7)
-      const flap=Math.sin(TAU*phase*(26+i)+i*2.1)
-      const y=level-slope*x+side*i*9+9*Math.sin(TAU*phase*2+i*.7)
+  ctx.fillStyle='#100d1d'
+  for(let i=0;i<s.birdCount;i++){
+    const seed=(i+1)*2.39996
+    const depth=.78+.22*Math.sin(seed*3.7)
+    const speed=.51+.16*Math.cos(seed*3)
+    // Blend two time offsets only for export and the automatic loop.
+    // Both position and velocity meet at the seam, including fractional speeds.
+    function wave(rate,offset){
+      const a=time*rate+offset
+      return Math.sin(a)*(1-blend)+Math.sin(a-period*rate)*blend
+    }
+    const turn=wave(speed,seed)
+    const rise=wave(.72+depth*.32,seed*2)
+    // Favor the open areas above and below the diagonal lettering.
+    const x=310+214*turn+75*wave(.83+speed,seed*5)
+    const lane=i%3===1 ? 624-.49*x : 146-.16*x
+    const y=lane+55*rise+22*wave(1.79,seed)+19*Math.sin(seed*4)
+    const bank=wave(.86+speed,seed*7)
+    const glide=.55+.45*wave(1.85,seed*.7)
+    const flap=wave(12+depth*6,seed*9)*glide
+    const wing=s.birdSize*depth*.5
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.rotate(bank*.38-.1)
+    ctx.scale(wing,wing)
+    ctx.globalAlpha=s.birds/100*(.74+.26*depth)
+    for(const side of [-1,1]){
       ctx.save()
-      ctx.translate(x-31*i,y)
-      ctx.rotate(-.18+side*.08)
-      ctx.globalAlpha=s.birds/100*(1-i*.075)
-      ctx.lineWidth=wing*.25
-      for(const dir of [-1,1]){
-        ctx.beginPath()
-        ctx.moveTo(0,1)
-        ctx.quadraticCurveTo(dir*wing*.42,-wing*(.4+flap*.25),dir*wing,-wing*(.18+flap*.53))
-        ctx.stroke()
-      }
+      ctx.scale(side,1)
+      const tip=-.22-flap*.59+side*bank*.12
+      ctx.beginPath()
+      ctx.moveTo(-.04,0)
+      ctx.quadraticCurveTo(.36,tip*.72-.42,1,tip)
+      ctx.quadraticCurveTo(.46,tip*.69-.25,.06,.12)
+      ctx.lineTo(-.04,.12)
+      ctx.fill()
       ctx.restore()
     }
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -226,6 +246,23 @@ export function createScene(canvas,sky,plant,makeCanvas){
   leaves.drawImage(plant,0,0)
   const alpha=leaves.getImageData(0,0,W,H).data
   const edible=p=>p.x>=0&&p.y>=0&&p.x<W&&p.y<H&&alpha[4*(Math.floor(p.y)*W+Math.floor(p.x))+3]>150
+  // Bend the foliage progressively away from the rooted bottom edge.
+  function sway(y,phase,strength){
+    const h=1-y/H,t=TAU*(phase%1)
+    return strength*.01*h*(19*Math.sin(2*t+3*h)+7*Math.sin(5*t-5*h)+3*Math.sin(7*t+9*h))
+  }
+  function leafPoint(p,phase,s){
+    const pad=s.breeze*.30
+    return {x:(p.x+pad-sway(p.y,phase,s.breeze))*W/(W+2*pad),y:p.y}
+  }
+  function paintLeaves(s){
+    if(!s.breeze){frame.drawImage(leaves.canvas,0,0);return}
+    const pad=s.breeze*.30
+    for(let y=0;y<H;y+=4){
+      const x=sway(y+2,clock/s.duration,s.breeze)-pad
+      frame.drawImage(leaves.canvas,0,y,W,4,x,y,W+2*pad,4)
+    }
+  }
   let bites=[]
   function cut(b,r,rough){
     // Anchor the irregular edge to each bite so it stays still during regrowth.
@@ -259,12 +296,12 @@ export function createScene(canvas,sky,plant,makeCanvas){
     }
     leaves.globalCompositeOperation='source-over'
   }
-  let head,trail,target,last,clock,chew,automatic=false,displayTime=0
+  let head,trail,target,last,clock,chew,automatic=false,displayTime=0,flightTime=0
   function restore(){
     bites=[];last=null;chew=0
   }
   function reset(){
-    restore();clock=0;automatic=false;target=null
+    restore();clock=0;flightTime=0;automatic=false;target=null
     head={x:694,y:763,angle:-.39,feelers:-.39}
     trail=Array.from({length:310},(_,i)=>({x:694-i*4,y:763+58*Math.sin(i*.028)}))
   }
@@ -274,6 +311,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     target={x:x*(W-wave*2)/W+wave*(1+Math.sin(y*.019+displayTime)),y}
   }
   function move(dt,s){
+    flightTime+=dt*s.birdSpeed/100
     clock+=dt;chew=Math.max(0,chew-dt*5)
     if(!target)return
     const d=distance(target,head)
@@ -299,7 +337,9 @@ export function createScene(canvas,sky,plant,makeCanvas){
       const p=mouth(head,s)
       if(!last||distance(last,p)>=s.bite*1.18){
         last=p
-        if(edible(p)){bites.push({...p,at:clock-dt*(steps-i-1)/steps});chew=1}
+        const at=clock-dt*(steps-i-1)/steps
+        const local=leafPoint(p,at/s.duration,s)
+        if(edible(local)){bites.push({...local,at});chew=1}
       }
     }
     if(trail.length>1100)trail.pop()
@@ -334,7 +374,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
       if(age*s.duration>s.delay+.16)continue
       const a=route(u),b=route(u-.0001)
       a.angle=Math.atan2(a.y-b.y,a.x-b.x)
-      const p=mouth(a,s)
+      const p=leafPoint(mouth(a,s),u,s)
       if(edible(p)){
         bites.push({...p,at:clock-age*s.duration})
         chew=Math.max(chew,1-age*count*1.8)
@@ -347,11 +387,12 @@ export function createScene(canvas,sky,plant,makeCanvas){
     rebuild(s)
     frame.drawImage(sky,0,0)
     ticker(frame,sky,clock/s.duration,s)
-    flock(frame,clock/s.duration,s)
+    if(automatic)flightTime=clock*s.birdSpeed/100
+    flock(frame,flightTime,s,automatic?clock/s.duration:null)
     sketchClouds(frame,clock%s.duration,s.sketch)
     ground(s,clock/s.duration)
     flicker(s)
-    frame.drawImage(leaves.canvas,0,0)
+    paintLeaves(s)
     channel.clearRect(0,0,W,H)
     drawBug(channel,segments(s,time),time,s,chew)
     if(s.screen){
