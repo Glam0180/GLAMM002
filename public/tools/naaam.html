@@ -6,12 +6,16 @@
   <script src="/tools/glam-rec.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Archivo+Black&family=Rubik+Mono+One&family=Anton&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <title>STUDIO GLAM — ÑAAAM</title>
   <link rel="stylesheet" href="/tools/poster-panel.css">
   <style>
     #poster { touch-action:none; cursor:url(/tools/cursor-point.png) 9 1,pointer }
     #sliders {display:grid; gap:7px}
+    .ticker-tools {display:flex;gap:6px}
+    .ticker-tools select,.ticker-tools input {background:var(--black);border:1px solid var(--red);color:var(--red);height:25px;font:10px monospace;text-transform:uppercase;cursor:pointer}
+    .ticker-tools select {flex:1}
+    .ticker-tools input {width:37px;padding:2px}
     .y-panel output {color:var(--red)}
     .y-panel > * {flex-shrink:0}
     .dial { display:inline-block; position:relative; width:21px; height:21px; flex:0 0 21px; border:1px solid currentColor; border-radius:50%; cursor:ns-resize; touch-action:none; user-select:none; }

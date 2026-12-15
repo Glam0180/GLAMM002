@@ -15,6 +15,12 @@ function fitStage(){
   viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
 addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
 const settings={...defaults},canvas=$('poster')
+const fonts={'Anton':'ticker/anton.woff','Archivo Black':'ticker/archivo-black.woff',
+  'Bebas Neue':'ticker/bebas-neue.woff','Yellowtail':'yellowtail.woff2'}
+const ready=Promise.allSettled(Object.entries(fonts).map(async ([name,file])=>{
+  const face=new FontFace(name,'url(/fonts/'+file+')')
+  document.fonts.add(await face.load())
+}))
 function makeCanvas(w,h){return Object.assign(document.createElement('canvas'),{width:w,height:h})}
 async function image(name){
   const img=new Image()
@@ -36,6 +42,12 @@ const groups=[
     ['width','Grosor',60,145,1,'%'],['shape','Separación',0,100,1,'%'],
     ['color','Tono de la oruga',0,360,1,'°'],
     ['screen','Semitono oruga',0,100,1,'%']
+  ]],
+  ['Ticker ÑAAM',[
+    ['wide','Ancho',40,220,1,'%'],['tall','Alto',40,440,1,' px'],
+    ['tracking','Tracking',-20,90,1,' px'],['gap','Entre palabras',10,260,1,' px'],
+    ['level','Posición vertical',100,850,1,' px'],['cycles','Avance por loop',-8,8,1,'×'],
+    ['opacity','Opacidad',0,100,1,'%']
   ]],
   ['Movimiento',[
     ['speed','Velocidad manual',120,1200,10,' px/s'],
@@ -67,6 +79,18 @@ for (const [section,controls] of groups) {
   heading.className='y-sec'
   heading.textContent=section
   $('sliders').append(heading)
+  if(section==='Ticker ÑAAM'){
+    const row=document.createElement('div')
+    row.className='ticker-tools'
+    row.innerHTML='<select aria-label="Fuente del ticker" id="tickerFont"></select><input aria-label="Color del ticker" type="color" id="tickerInk">'
+    const select=row.querySelector('select'),color=row.querySelector('input')
+    for(const name of Object.keys(fonts))select.add(new Option(name,name))
+    select.value=settings.font
+    color.value=settings.ink
+    select.onchange=()=>{settings.font=select.value}
+    color.oninput=()=>{settings.ink=color.value}
+    $('sliders').append(row)
+  }
   for(const [key,label,min,max,step,unit] of controls) {
     const row=document.createElement('label')
     row.className='y-row'
@@ -146,12 +170,13 @@ $('bLoop').onclick=async()=>{
   const info=$('loopInfo')
   const params={...settings}, fps=60, total=params.duration*fps
   const status=msg=>{info.textContent=msg}
-  const controls=[...document.querySelectorAll('#sidebar button, #sidebar input, #sidebar textarea')]
+  const controls=[...document.querySelectorAll('#sidebar button, #sidebar input, #sidebar textarea, #sidebar select')]
   const disabled=controls.map(el=>el.disabled)
   let encoder, failure
   exporting=true
   controls.forEach(el=>{el.disabled=true})
   try {
+    await ready
     if(!window.VideoEncoder) throw Error('Para exportar MP4 abre la herramienta en Chrome o Edge.')
     let config
     const bitrate=40e6

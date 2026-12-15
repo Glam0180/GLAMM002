@@ -1,7 +1,8 @@
 import {drawBug,drawEyes} from './oruga.js'
-export const defaults={size:98,segments:8,width:92,shape:31,color:272,screen:40,
-  speed:510,bite:55,roughness:75,delay:2.5,duration:11,wind:32,grain:0,light:0,flicker:37,rate:9,
-  hue:89,saturation:200,contrast:107,split:0,dots:0,wave:0,sketch:65}
+export const defaults={size:85,segments:8,width:92,shape:31,color:272,screen:40,
+  speed:380,bite:55,roughness:75,delay:2.5,duration:11,wind:69,grain:9,light:82,flicker:26,rate:13,
+  hue:89,saturation:200,contrast:107,split:0,dots:13,wave:0,sketch:65,
+  font:'Anton',ink:'#101010',wide:100,tall:205,tracking:2,gap:54,level:548,cycles:2,opacity:100}
 const W=1080,H=1440,TAU=Math.PI*2
 // Contours sampled in half-resolution artwork coordinates. Only the ink moves.
 const clouds=[
@@ -12,6 +13,47 @@ const clouds=[
   [[-4,274],[9,265],[20,264],[12,275],[11,282],[17,287],[24,286],[35,278],[44,275],[42,285],[98,264],[162,234],[119,254],[60,288],[-4,326]],
   [[11,293],[8,296],[10,302]],[[18,296],[19,299]]
 ]
+function ticker(ctx,sky,phase,s){
+  if(!s.opacity)return
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,846-.48*W);ctx.lineTo(0,846)
+  ctx.closePath()
+  // Exclude the three cloud silhouettes and the sun from the sky lettering.
+  for(const i of [0,3,6]){
+    const [[x,y],...rest]=clouds[i]
+    ctx.moveTo(2*x,2*y)
+    for(const [a,b] of rest)ctx.lineTo(2*a,2*b)
+    ctx.closePath()
+  }
+  ctx.clip('evenodd')
+  ctx.save()
+  ctx.translate(0,s.level)
+  ctx.rotate(-Math.atan(.48))
+  ctx.fillStyle=s.ink
+  ctx.globalAlpha=s.opacity/100
+  ctx.font='160px "' + s.font + '", sans-serif'
+  const metrics=ctx.measureText('ÑAAM')
+  const sy=s.tall/(metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent || 160)
+  const sx=sy*s.wide/100
+  const letters=Array.from('ÑAAM',ch=>({ch,width:ctx.measureText(ch).width*sx}))
+  const advance=letters.reduce((total,l)=>total+Math.max(3,l.width+s.tracking),0)
+  const period=advance+s.gap
+  const offset=((phase*s.cycles)%1+1)%1*period
+  for(let left=offset-period;left<1800;left+=period){
+    let x=left
+    for(const {ch,width} of letters){
+      ctx.save();ctx.translate(x,0);ctx.scale(sx,sy);ctx.fillText(ch,0,0);ctx.restore()
+      x+=Math.max(3,width+s.tracking)
+    }
+  }
+  ctx.restore()
+  ctx.beginPath()
+  ctx.arc(300,796,220,0,TAU)
+  ctx.clip()
+  ctx.drawImage(sky,0,0)
+  ctx.restore()
+}
 function sketchClouds(ctx,clock,strength){
   if(!strength)return
   const tick=Math.floor(clock*8)%5
@@ -269,6 +311,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     displayTime=time
     rebuild(s)
     frame.drawImage(sky,0,0)
+    ticker(frame,sky,clock/s.duration,s)
     sketchClouds(frame,clock%s.duration,s.sketch)
     ground(s,clock/s.duration)
     flicker(s)
