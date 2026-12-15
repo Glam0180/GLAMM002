@@ -1,5 +1,17 @@
 export const TOOLS = [
   {
+    id: 'naaam',
+    slug: 'naaam',
+    name: 'Ñaaam',
+    description: 'Guía una oruga entre las hojas. Cada bocado revela un poco más del paisaje.',
+    category: 'interaction',
+    status: 'live',
+    tech: ['Canvas API', 'WebCodecs'],
+    path: '/tools/naaam',
+    index: '023',
+    thumbnail: '/tool-thumbnails/naaam.webp',
+  },
+  {
     id: 'bus',
     slug: 'bus',
     name: 'Bus',
