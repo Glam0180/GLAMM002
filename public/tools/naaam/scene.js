@@ -2,6 +2,7 @@ import {drawBug,drawEyes} from './oruga.js'
 export const defaults={size:85,segments:8,width:92,shape:31,color:272,screen:40,
   speed:380,bite:55,roughness:75,delay:2.5,duration:11,wind:69,grain:9,light:82,flicker:26,rate:13,
   hue:89,saturation:200,contrast:107,split:0,dots:13,wave:0,sketch:65,
+  tickerOn:true,weight:0,birds:80,
   font:'Anton',ink:'#101010',wide:100,tall:205,tracking:2,gap:54,level:548,cycles:2,opacity:100}
 const W=1080,H=1440,TAU=Math.PI*2
 // Contours sampled in half-resolution artwork coordinates. Only the ink moves.
@@ -13,8 +14,37 @@ const clouds=[
   [[-4,274],[9,265],[20,264],[12,275],[11,282],[17,287],[24,286],[35,278],[44,275],[42,285],[98,264],[162,234],[119,254],[60,288],[-4,326]],
   [[11,293],[8,296],[10,302]],[[18,296],[19,299]]
 ]
+function flock(ctx,phase,s){
+  if(!s.birds)return
+  ctx.save()
+  ctx.strokeStyle='#121122'
+  ctx.lineCap='round'
+  // Wrap outside the frame. Integer wing beats keep the export seam continuous.
+  for(const [offset,level,slope,count] of [[.29,257,.28,5],[.74,646,.48,3]]){
+    const x=((phase+offset)%1)*1320-60
+    for(let i=0;i<count;i++){
+      const side=i%2?1:-1
+      const wing=7+2*Math.cos(i*2.7)
+      const flap=Math.sin(TAU*phase*(26+i)+i*2.1)
+      const y=level-slope*x+side*i*9+9*Math.sin(TAU*phase*2+i*.7)
+      ctx.save()
+      ctx.translate(x-31*i,y)
+      ctx.rotate(-.18+side*.08)
+      ctx.globalAlpha=s.birds/100*(1-i*.075)
+      ctx.lineWidth=wing*.25
+      for(const dir of [-1,1]){
+        ctx.beginPath()
+        ctx.moveTo(0,1)
+        ctx.quadraticCurveTo(dir*wing*.42,-wing*(.4+flap*.25),dir*wing,-wing*(.18+flap*.53))
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
 function ticker(ctx,sky,phase,s){
-  if(!s.opacity)return
+  if(!s.tickerOn||!s.opacity)return
   ctx.save()
   ctx.beginPath()
   ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,846-.48*W);ctx.lineTo(0,846)
@@ -36,6 +66,9 @@ function ticker(ctx,sky,phase,s){
   const metrics=ctx.measureText('ÑAAM')
   const sy=s.tall/(metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent || 160)
   const sx=sy*s.wide/100
+  ctx.strokeStyle=s.ink
+  ctx.lineJoin='round'
+  ctx.lineWidth=s.weight/sy
   const letters=Array.from('ÑAAM',ch=>({ch,width:ctx.measureText(ch).width*sx}))
   const advance=letters.reduce((total,l)=>total+Math.max(3,l.width+s.tracking),0)
   const period=advance+s.gap
@@ -43,7 +76,9 @@ function ticker(ctx,sky,phase,s){
   for(let left=offset-period;left<1800;left+=period){
     let x=left
     for(const {ch,width} of letters){
-      ctx.save();ctx.translate(x,0);ctx.scale(sx,sy);ctx.fillText(ch,0,0);ctx.restore()
+      ctx.save();ctx.translate(x,0);ctx.scale(sx,sy)
+      if(s.weight)ctx.strokeText(ch,0,0)
+      ctx.fillText(ch,0,0);ctx.restore()
       x+=Math.max(3,width+s.tracking)
     }
   }
@@ -312,6 +347,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     rebuild(s)
     frame.drawImage(sky,0,0)
     ticker(frame,sky,clock/s.duration,s)
+    flock(frame,clock/s.duration,s)
     sketchClouds(frame,clock%s.duration,s.sketch)
     ground(s,clock/s.duration)
     flicker(s)
