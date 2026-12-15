@@ -34,12 +34,19 @@ const groups=[
   ['Oruga',[
     ['size','Tamaño',50,160,1,'%'],['segments','Segmentos',3,14,1,''],
     ['width','Grosor',60,145,1,'%'],['shape','Separación',0,100,1,'%'],
-    ['color','Tono de la oruga',0,360,1,'°']
+    ['color','Tono de la oruga',0,360,1,'°'],
+    ['screen','Semitono oruga',0,100,1,'%']
   ]],
   ['Movimiento',[
     ['speed','Velocidad manual',120,1200,10,' px/s'],
     ['bite','Radio del bocado',16,115,1,' px'],
+    ['delay','Espera rebrote',0.5,3.5,0.1,' s'],
     ['duration','Loop automático',4,20,1,' s']
+  ]],
+  ['Suelo rojo',[
+    ['wind','Ráfagas',0,100,1,'%'],
+    ['grain','Ruido animado',0,100,1,'%'],
+    ['light','Ondas de luz',0,100,1,'%']
   ]],
   ['Color del póster',[
     ['hue','Tono general',-180,180,1,'°'],['saturation','Saturación',0,200,1,'%'],

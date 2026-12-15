@@ -1,5 +1,7 @@
 import {drawBug} from './oruga.js'
-export const defaults={size:125,segments:8,width:100,shape:42,color:135,speed:510,bite:55,duration:10,hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
+export const defaults={size:125,segments:8,width:100,shape:42,color:135,screen:76,
+  speed:510,bite:55,delay:2.5,duration:10,wind:65,grain:0,light:0,
+  hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
 const W=1080,H=1440,TAU=Math.PI*2
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const route=u=>({x:540+338*Math.cos(TAU*u),y:805+360*Math.sin(TAU*u)+94*Math.sin(TAU*3*u)})
@@ -13,17 +15,94 @@ export function createScene(canvas,sky,plant,makeCanvas){
   const tile=makeCanvas(8,8),pen=tile.getContext('2d')
   pen.beginPath();pen.arc(3,3,2,0,TAU);pen.fill()
   const pattern=frame.createPattern(tile,'repeat')
+  const screen=makeCanvas(10,10).getContext('2d')
+  screen.fillStyle='#211531'
+  for(const v of [2.5,7.5]){
+    screen.beginPath();screen.arc(v,v,2.15,0,TAU);screen.fill()
+  }
+  const screenPattern=channel.createPattern(screen.canvas,'repeat')
+
+  // A fixed grain tile keeps playback, pause and MP4 export deterministic.
+  const noise=makeCanvas(256,256).getContext('2d')
+  const pixels=noise.createImageData(256,256)
+  let seed=128
+  for(let i=0;i<pixels.data.length;i+=4){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const v=seed>>>24
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v
+    pixels.data[i+3]=255
+  }
+  noise.putImageData(pixels,0,0)
+  const grainPattern=frame.createPattern(noise.canvas,'repeat')
+  function ground(s,phase){
+    if(!s.wind&&!s.grain&&!s.light)return
+    const u=phase%1
+    frame.save()
+    // Work parallel to the hillside in sky.webp, behind the leaf mask.
+    frame.transform(1,-.48,0,1,0,856)
+    frame.beginPath();frame.rect(0,0,W,1120);frame.clip()
+    if(s.light){
+      frame.globalAlpha=s.light/100
+      const x=u*480
+      for(let i=-2;i<4;i++){
+        const a=x+i*480
+        const band=frame.createLinearGradient(a,0,a+480,0)
+        band.addColorStop(0,'#ffbd0000')
+        band.addColorStop(.42,'#ffbd0090')
+        band.addColorStop(.7,'#72003455')
+        band.addColorStop(1,'#72003400')
+        frame.fillStyle=band;frame.fillRect(a,0,481,1120)
+      }
+    }
+    if(s.grain){
+      const tick=Math.floor(u*s.duration*12)
+      frame.save()
+      frame.globalAlpha=s.grain*.005
+      frame.translate(-tick*71%256,-tick*43%256)
+      frame.fillStyle=grainPattern;frame.fillRect(0,0,W+256,1400)
+      frame.restore()
+    }
+    if(s.wind){
+      frame.globalAlpha=s.wind/100
+      for(let i=0;i<36;i++){
+        const f=(u*(2+i%3)+i*.618034)%1
+        const x=f*1440-300,y=28+i*173%1030+14*Math.sin(TAU*f)
+        frame.save()
+        frame.translate(x,y)
+        frame.scale(.7+i%5*.15,1)
+        frame.fillStyle=i%3?'#ffcf73':'#63102a'
+        for(const [dx,dy,w] of [[0,0,146],[48,11,67],[-18,6,41]]){
+          frame.beginPath()
+          frame.moveTo(dx,dy)
+          frame.quadraticCurveTo(dx+w*.65,dy-12,dx+w,dy)
+          frame.quadraticCurveTo(dx+w*.5,dy-2,dx,dy)
+          frame.fill()
+        }
+        frame.restore()
+      }
+    }
+    frame.restore()
+  }
   leaves.drawImage(plant,0,0)
   const alpha=leaves.getImageData(0,0,W,H).data
   const edible=p=>p.x>=0&&p.y>=0&&p.x<W&&p.y<H&&alpha[4*(Math.floor(p.y)*W+Math.floor(p.x))+3]>150
-  function bite(p,r){
+  let bites=[]
+  function rebuild(s){
+    // Replay the remaining holes so an older bite never fills a newer one.
+    leaves.clearRect(0,0,W,H)
+    leaves.drawImage(plant,0,0)
+    bites=bites.filter(b=>clock-b.at<s.delay+.16)
     leaves.globalCompositeOperation='destination-out'
-    leaves.beginPath();leaves.arc(p.x,p.y,r,0,TAU);leaves.fill()
+    for(const b of bites){
+      const k=Math.max(0,(clock-b.at-s.delay)/.16)
+      const r=b.r*(1-k*k*(3-2*k))
+      leaves.beginPath();leaves.arc(b.x,b.y,Math.max(0,r),0,TAU);leaves.fill()
+    }
     leaves.globalCompositeOperation='source-over'
   }
   let head,trail,target,last,clock,chew,automatic=false,displayTime=0
   function restore(){
-    leaves.clearRect(0,0,W,H);leaves.drawImage(plant,0,0);last=null;chew=0
+    bites=[];last=null;chew=0
   }
   function reset(){
     restore();clock=0;automatic=false;target=null
@@ -50,7 +129,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
       const p=mouth(head,s)
       if(!last||distance(last,p)>=s.bite*1.18){
         last=p
-        if(edible(p)){bite(p,s.bite);chew=1}
+        if(edible(p)){bites.push({...p,r:s.bite,at:clock-dt*(steps-i-1)/steps});chew=1}
       }
     }
     if(trail.length>1100)trail.pop()
@@ -80,12 +159,12 @@ export function createScene(canvas,sky,plant,makeCanvas){
     // Each bite grows back before the next pass. All ages wrap at the loop boundary.
     for(let i=0;i<count;i++){
       const u=i/count,age=(phase-u+1)%1
-      if(age>.72)continue
+      if(age*s.duration>s.delay+.16)continue
       const a=route(u),b=route(u-.0001)
       a.angle=Math.atan2(a.y-b.y,a.x-b.x)
       const p=mouth(a,s)
       if(edible(p)){
-        bite(p,s.bite*Math.min(1,(.72-age)/.16))
+        bites.push({...p,r:s.bite,at:clock-age*s.duration})
         chew=Math.max(chew,1-age*count*1.8)
       }
     }
@@ -93,8 +172,21 @@ export function createScene(canvas,sky,plant,makeCanvas){
   }
   function paint(s,time){
     displayTime=time
-    frame.drawImage(sky,0,0);frame.drawImage(leaves.canvas,0,0)
-    drawBug(frame,segments(s,time),time,s,chew)
+    rebuild(s)
+    frame.drawImage(sky,0,0)
+    ground(s,clock/s.duration)
+    frame.drawImage(leaves.canvas,0,0)
+    channel.clearRect(0,0,W,H)
+    drawBug(channel,segments(s,time),time,s,chew)
+    if(s.screen){
+      channel.save()
+      channel.globalCompositeOperation='source-atop'
+      channel.globalAlpha=s.screen/100
+      channel.fillStyle=screenPattern
+      channel.fillRect(0,0,W,H)
+      channel.restore()
+    }
+    frame.drawImage(channel.canvas,0,0)
     if(s.dots){frame.globalAlpha=s.dots/100;frame.fillStyle=pattern;frame.fillRect(0,0,W,H);frame.globalAlpha=1}
     let source=frame.canvas
     if(s.split){
