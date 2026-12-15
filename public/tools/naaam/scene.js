@@ -1,5 +1,5 @@
 import {drawBug} from './oruga.js'
-export const defaults={size:107,segments:8,width:100,shape:68,color:105,speed:510,bite:55,duration:10,hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
+export const defaults={size:125,segments:8,width:100,shape:42,color:135,speed:510,bite:55,duration:10,hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
 const W=1080,H=1440,TAU=Math.PI*2
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const route=u=>({x:540+338*Math.cos(TAU*u),y:805+360*Math.sin(TAU*u)+94*Math.sin(TAU*3*u)})
@@ -60,7 +60,8 @@ export function createScene(canvas,sky,plant,makeCanvas){
     const line=[head,...trail]
     const points=[head]
     for(let i=1;i<s.segments;i++){
-      const length=i*s.size*.506+5*Math.sin(time-i)
+      const spacing=(17+s.shape*.28)*s.width/100
+      const length=(i*spacing+3*Math.sin(time-i))*s.size/100
       while(j<line.length-2&&used+distance(line[j],line[j+1])<length){
         used+=distance(line[j],line[j+1]);j++
       }

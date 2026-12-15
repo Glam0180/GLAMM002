@@ -33,7 +33,7 @@ try {
 const groups=[
   ['Oruga',[
     ['size','Tamaño',50,160,1,'%'],['segments','Segmentos',3,14,1,''],
-    ['width','Grosor',60,145,1,'%'],['shape','Forma angular',0,100,1,'%'],
+    ['width','Grosor',60,145,1,'%'],['shape','Separación',0,100,1,'%'],
     ['color','Tono de la oruga',0,360,1,'°']
   ]],
   ['Movimiento',[
