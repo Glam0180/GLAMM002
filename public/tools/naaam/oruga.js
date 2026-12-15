@@ -7,12 +7,17 @@ export function drawBug(c, points, t, s, chew) {
   const lime = 'hsl(' + (68 + hue) + ' 72% 48%)'
   const blue = 'hsl(' + (204 + hue) + ' 65% 53%)'
   const pink = 'hsl(' + (335 + hue) + ' 98% 46%)'
+  c.save()
+  c.strokeStyle = '#000'
+  c.lineWidth = 3 / scale
+  c.lineJoin = 'round'
 
   function disc(x, y, radius, fill) {
     c.fillStyle = fill
     c.beginPath()
     c.arc(x, y, radius, 0, tau)
     c.fill()
+    c.stroke()
   }
 
   // Stack the rings from tail to head so each new disc hides part of the last.
@@ -46,10 +51,13 @@ export function drawBug(c, points, t, s, chew) {
     c.quadraticCurveTo(60, -2, 77, -17)
     c.arc(86, 0, 19, -2.06, 2.06)
     c.quadraticCurveTo(59, 2, 32, 3)
+    c.closePath()
     c.fill()
+    c.stroke()
     c.restore()
   }
   disc(0, 0, 46 - 5 * chew, pink)
+  c.restore()
   c.restore()
 }
 

@@ -43,6 +43,10 @@ const groups=[
     ['delay','Espera rebrote',0.5,3.5,0.1,' s'],
     ['duration','Loop automático',4,20,1,' s']
   ]],
+  ['Fondo',[
+    ['flicker','Trama parpadeante',0,100,1,'%'],
+    ['rate','Ritmo de trama',1,16,1,' fps']
+  ]],
   ['Suelo rojo',[
     ['wind','Ráfagas',0,100,1,'%'],
     ['grain','Ruido animado',0,100,1,'%'],

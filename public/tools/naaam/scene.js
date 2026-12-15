@@ -1,6 +1,6 @@
 import {drawBug} from './oruga.js'
 export const defaults={size:125,segments:8,width:100,shape:42,color:135,screen:76,
-  speed:510,bite:55,delay:2.5,duration:10,wind:65,grain:0,light:0,
+  speed:510,bite:55,delay:2.5,duration:10,wind:65,grain:0,light:0,flicker:65,rate:8,
   hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
 const W=1080,H=1440,TAU=Math.PI*2
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -16,7 +16,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
   pen.beginPath();pen.arc(3,3,2,0,TAU);pen.fill()
   const pattern=frame.createPattern(tile,'repeat')
   const screen=makeCanvas(10,10).getContext('2d')
-  screen.fillStyle='#211531'
+  screen.fillStyle='#000'
   for(const v of [2.5,7.5]){
     screen.beginPath();screen.arc(v,v,2.15,0,TAU);screen.fill()
   }
@@ -34,6 +34,35 @@ export function createScene(canvas,sky,plant,makeCanvas){
   }
   noise.putImageData(pixels,0,0)
   const grainPattern=frame.createPattern(noise.canvas,'repeat')
+  // Change individual ink dots on a fixed diagonal grid, never the whole exposure.
+  const ink=makeCanvas(360,360).getContext('2d')
+  let inkTick=-1,inkPattern
+  function flicker(s){
+    if(!s.flicker)return
+    const tick=Math.floor((clock%s.duration)*s.rate)
+    if(tick!==inkTick){
+      inkTick=tick
+      ink.clearRect(0,0,360,360)
+      let state=Math.imul(tick+1,0x9e3779b1)
+      for(let row=0;row<60;row++){
+        for(let col=0;col<30;col++){
+          state=(Math.imul(state,1664525)+1013904223)>>>0
+          const amount=state>>>24
+          if(amount<56)continue
+          ink.fillStyle=(state&65536)?'#160e26':'#fff1ba'
+          ink.beginPath()
+          ink.arc(3+12*col+6*(row%2),3+6*row,amount/86,0,TAU)
+          ink.fill()
+        }
+      }
+      inkPattern=frame.createPattern(ink.canvas,'repeat')
+    }
+    frame.save()
+    frame.globalAlpha=s.flicker/100
+    frame.fillStyle=inkPattern
+    frame.fillRect(0,0,W,H)
+    frame.restore()
+  }
   function ground(s,phase){
     if(!s.wind&&!s.grain&&!s.light)return
     const u=phase%1
@@ -175,6 +204,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     rebuild(s)
     frame.drawImage(sky,0,0)
     ground(s,clock/s.duration)
+    flicker(s)
     frame.drawImage(leaves.canvas,0,0)
     channel.clearRect(0,0,W,H)
     drawBug(channel,segments(s,time),time,s,chew)
