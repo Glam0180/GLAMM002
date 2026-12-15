@@ -44,6 +44,7 @@ const groups=[
     ['screen','Semitono oruga',0,100,1,'%']
   ]],
   ['Ticker ÑAAM',[
+    ['weight','Grosor del texto',0,24,1,' px'],
     ['wide','Ancho',40,220,1,'%'],['tall','Alto',40,440,1,' px'],
     ['tracking','Tracking',-20,90,1,' px'],['gap','Entre palabras',10,260,1,' px'],
     ['level','Posición vertical',100,850,1,' px'],['cycles','Avance por loop',-8,8,1,'×'],
@@ -57,6 +58,7 @@ const groups=[
     ['duration','Loop automático',4,20,1,' s']
   ]],
   ['Fondo',[
+    ['birds','Pájaros',0,100,1,'%'],
     ['sketch','Scribble nubes',0,100,1,'%'],
     ['flicker','Trama parpadeante',0,100,1,'%'],
     ['rate','Ritmo de trama',1,16,1,' fps']
@@ -80,6 +82,16 @@ for (const [section,controls] of groups) {
   heading.textContent=section
   $('sliders').append(heading)
   if(section==='Ticker ÑAAM'){
+    const toggle=document.createElement('button')
+    toggle.className='cam-btn'
+    toggle.id='tickerToggle'
+    function showState(){
+      toggle.textContent=settings.tickerOn?'APAGAR TICKER':'ENCENDER TICKER'
+      toggle.setAttribute('aria-pressed',String(settings.tickerOn))
+    }
+    toggle.onclick=()=>{settings.tickerOn=!settings.tickerOn;showState()}
+    showState()
+    $('sliders').append(toggle)
     const row=document.createElement('div')
     row.className='ticker-tools'
     row.innerHTML='<select aria-label="Fuente del ticker" id="tickerFont"></select><input aria-label="Color del ticker" type="color" id="tickerInk">'
