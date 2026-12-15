@@ -40,11 +40,11 @@ export function drawBug(c, points, t, s, chew) {
   const head = points[0]
   c.save()
   c.translate(head.x, head.y)
-  c.rotate(head.angle)
+  c.rotate(head.feelers)
   c.scale(scale, scale)
   for (const side of [-1, 1]) {
     c.save()
-    c.rotate(side * (.63 + .12 * Math.sin(t + side)) + .07 * chew)
+    c.rotate(side * (.63 + .045 * Math.sin(t / 3 + side)))
     c.fillStyle = blue
     c.beginPath()
     c.moveTo(32, -3)

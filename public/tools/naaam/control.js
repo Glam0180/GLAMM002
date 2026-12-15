@@ -39,7 +39,8 @@ const groups=[
   ]],
   ['Movimiento',[
     ['speed','Velocidad manual',120,1200,10,' px/s'],
-    ['bite','Radio del bocado',16,115,1,' px'],
+    ['bite','Radio de mordida',8,75,1,' px'],
+    ['roughness','Irregularidad',0,100,1,'%'],
     ['delay','Espera rebrote',0.5,3.5,0.1,' s'],
     ['duration','Loop automático',4,20,1,' s']
   ]],

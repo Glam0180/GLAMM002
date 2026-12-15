@@ -1,6 +1,6 @@
 import {drawBug} from './oruga.js'
 export const defaults={size:125,segments:8,width:100,shape:42,color:135,screen:76,
-  speed:510,bite:55,delay:2.5,duration:10,wind:65,grain:0,light:0,flicker:65,rate:8,
+  speed:510,bite:30,roughness:75,delay:2.5,duration:10,wind:65,grain:0,light:0,flicker:65,rate:8,
   hue:0,saturation:100,contrast:100,split:0,dots:0,wave:0}
 const W=1080,H=1440,TAU=Math.PI*2
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -116,6 +116,26 @@ export function createScene(canvas,sky,plant,makeCanvas){
   const alpha=leaves.getImageData(0,0,W,H).data
   const edible=p=>p.x>=0&&p.y>=0&&p.x<W&&p.y<H&&alpha[4*(Math.floor(p.y)*W+Math.floor(p.x))+3]>150
   let bites=[]
+  function cut(b,r,rough){
+    // Anchor the irregular edge to each bite so it stays still during regrowth.
+    const seed=b.x*1.73+b.y*3.81
+    const radius=r*(1+rough*.23*Math.cos(seed))
+    const x=b.x+rough*r*.23*Math.sin(seed*3)
+    const y=b.y+rough*r*.23*Math.cos(seed*2)
+    leaves.beginPath()
+    leaves.arc(x,y,radius,0,TAU)
+    if(rough){
+      for(let i=0;i<6;i++){
+        const a=seed+i*TAU/6+.24*Math.sin(seed+i*4)
+        const lobe=radius*rough*(.24+.11*Math.cos(a*7))
+        const dx=x+(radius-lobe*.42)*Math.cos(a)
+        const dy=y+(radius-lobe*.42)*Math.sin(a)
+        leaves.moveTo(dx+lobe,dy)
+        leaves.arc(dx,dy,lobe,0,TAU)
+      }
+    }
+    leaves.fill()
+  }
   function rebuild(s){
     // Replay the remaining holes so an older bite never fills a newer one.
     leaves.clearRect(0,0,W,H)
@@ -124,8 +144,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
     leaves.globalCompositeOperation='destination-out'
     for(const b of bites){
       const k=Math.max(0,(clock-b.at-s.delay)/.16)
-      const r=b.r*(1-k*k*(3-2*k))
-      leaves.beginPath();leaves.arc(b.x,b.y,Math.max(0,r),0,TAU);leaves.fill()
+      cut(b,Math.max(0,s.bite*(1-k*k*(3-2*k))),s.roughness/100)
     }
     leaves.globalCompositeOperation='source-over'
   }
@@ -135,7 +154,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
   }
   function reset(){
     restore();clock=0;automatic=false;target=null
-    head={x:694,y:763,angle:-.39}
+    head={x:694,y:763,angle:-.39,feelers:-.39}
     trail=Array.from({length:310},(_,i)=>({x:694-i*4,y:763+58*Math.sin(i*.028)}))
   }
   reset()
@@ -147,18 +166,22 @@ export function createScene(canvas,sky,plant,makeCanvas){
     clock+=dt;chew=Math.max(0,chew-dt*5)
     if(!target)return
     const d=distance(target,head)
+    const angle=d<1?head.angle:Math.atan2(target.y-head.y,target.x-head.x)
+    // Follow the shortest turn with a speed limit, even on a sudden reversal.
+    const delta=angle-head.feelers
+    const turn=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-9*dt))
+    head.feelers+=Math.max(-7*dt,Math.min(7*dt,turn))
     if(d<1)return
-    const angle=Math.atan2(target.y-head.y,target.x-head.x)
     const travel=Math.min(d,s.speed*dt)
     if(!travel)return
     const steps=Math.ceil(travel/Math.min(10,s.bite*.6))
     for(let i=0;i<steps;i++){
-      head={x:head.x+travel/steps*Math.cos(angle),y:head.y+travel/steps*Math.sin(angle),angle}
+      head={x:head.x+travel/steps*Math.cos(angle),y:head.y+travel/steps*Math.sin(angle),angle,feelers:head.feelers}
       if(distance(head,trail[0])>=2)trail.unshift({...head})
       const p=mouth(head,s)
       if(!last||distance(last,p)>=s.bite*1.18){
         last=p
-        if(edible(p)){bites.push({...p,r:s.bite,at:clock-dt*(steps-i-1)/steps});chew=1}
+        if(edible(p)){bites.push({...p,at:clock-dt*(steps-i-1)/steps});chew=1}
       }
     }
     if(trail.length>1100)trail.pop()
@@ -183,6 +206,8 @@ export function createScene(canvas,sky,plant,makeCanvas){
     automatic=true;restore();clock=phase*s.duration
     head=route(phase);const prev=route(phase-.0001)
     head.angle=Math.atan2(head.y-prev.y,head.x-prev.x)
+    const behind=route(phase-.035),ahead=route(phase+.015)
+    head.feelers=Math.atan2(ahead.y-behind.y,ahead.x-behind.x)
     trail=Array.from({length:800},(_,i)=>route(phase-(i+1)/900))
     const count=Math.round(1980/s.bite)
     // Each bite grows back before the next pass. All ages wrap at the loop boundary.
@@ -193,7 +218,7 @@ export function createScene(canvas,sky,plant,makeCanvas){
       a.angle=Math.atan2(a.y-b.y,a.x-b.x)
       const p=mouth(a,s)
       if(edible(p)){
-        bites.push({...p,r:s.bite,at:clock-age*s.duration})
+        bites.push({...p,at:clock-age*s.duration})
         chew=Math.max(chew,1-age*count*1.8)
       }
     }
