@@ -1,0 +1,90 @@
+import {letters,capHeight} from './letters.js'
+
+export const defaults = {height:100,width:100,stretch:100,tracking:0,stroke:5,
+  travel:1,depth:55,cloudSpeed:1,smoke:7,zigzag:70,duration:8}
+const tau = Math.PI*2
+const phrase = 'COCO MANGO '
+const advance = [...phrase].reduce((sum,ch)=>sum+letters[ch].width,0)
+
+function lettering(ctx, phase, s) {
+  const unit = 2110/advance*s.width/100
+  const period = advance*unit + phrase.length*s.tracking
+  const gradient = ctx.createLinearGradient(260,0,530,1080)
+  gradient.addColorStop(0,'#00d09e')
+  gradient.addColorStop(.38,'#00efad')
+  gradient.addColorStop(1,'#11577f')
+  ctx.fillStyle=gradient
+  ctx.strokeStyle='#100d15'
+  ctx.lineWidth=s.stroke
+  ctx.lineJoin='round'
+  const vanishing=2220
+  for(let start=20-(phase*s.travel%1)*period;start<2250;start+=period){
+    let origin=start
+    for(const ch of phrase){
+      const glyph=letters[ch]
+      if(origin+glyph.width*unit>0 && origin<2200){
+        ctx.beginPath()
+        for(const contour of glyph.paths){
+          contour.forEach(([gx,gy],index)=>{
+            const u=origin+gx*unit + glyph.width*unit*(s.stretch/100-1)*(gx/glyph.width-.5)
+            const x=u/(1+u/vanishing)
+            const bottom=1095-.158*x
+            const y=bottom-(1200-.55*x)*s.height/100*gy/capHeight
+            if(index===0)ctx.moveTo(x,y)
+            else ctx.lineTo(x,y)
+          })
+          ctx.closePath()
+        }
+        ctx.fill()
+        if(s.stroke)ctx.stroke()
+      }
+      origin+=glyph.width*unit+s.tracking
+    }
+  }
+}
+
+export function createScene(canvas,base,wall,figures,...sprites){
+  const ctx=canvas.getContext('2d',{alpha:false})
+  const clouds=sprites.slice(0,3),puffs=sprites.slice(3,7)
+  function loop(phase,s,pointer={x:0,y:0}){
+    phase=((phase%1)+1)%1
+    const t=tau*phase
+    const dx=(Math.sin(t)*.55+pointer.x*.45)*s.depth/5
+    const dy=(Math.sin(2*t)*.35+pointer.y*.5)*s.depth/9
+    ctx.drawImage(base,-12,-12,1104,1464)
+    clouds.forEach((cloud,i)=>{
+      const width=[530,325,660][i], height=width*cloud.height/cloud.width
+      const x=([190,675,724][i]+phase*s.cloudSpeed*([1,2,1][i])*1750+dx*.2)%1750
+      const y=[-height+46,145,-height+130][i]+dy*.2
+      for(const left of [x-1750,x])ctx.drawImage(cloud,left,y,width,height)
+    })
+    ctx.save()
+    ctx.translate(540+dx*.35,720+dy*.35)
+    ctx.scale(1.016,1.016)
+    ctx.translate(-540,-720)
+    ctx.drawImage(wall,0,0,1080,1440)
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(0,-103);ctx.lineTo(1080,328);ctx.lineTo(1080,958);ctx.lineTo(0,1132);ctx.closePath();ctx.clip()
+    lettering(ctx,phase,s)
+    ctx.restore()
+    ctx.restore()
+    ctx.save()
+    ctx.translate(540+dx,720+dy)
+    ctx.scale(1.035,1.035)
+    ctx.translate(-540,-720)
+    ctx.drawImage(figures,0,0,1080,1440)
+    for(let i=0;i<s.smoke;i++){
+      const age=(phase+i/s.smoke)%1
+      const sprite=puffs[i%puffs.length]
+      const width=6+191*age**1.17
+      const height=width*sprite.height/sprite.width
+      const x=454+age*207+Math.sin(age*tau*2.7)*age*s.zigzag
+      const y=998-age*790
+      ctx.globalAlpha=Math.min(1,age*30,(1-age)*7)
+      ctx.drawImage(sprite,x-width/2,y-height/2,width,height)
+    }
+    ctx.restore()
+  }
+  return {loop}
+}

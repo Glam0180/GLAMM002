@@ -1,5 +1,11 @@
 export const TOOLS = [
   {
+    id: 'mf-doom', slug: 'mf-doom', name: 'MF DOOM',
+    description: 'COCO MANGO en perspectiva, con paralaje, nubes y humo en loop.',
+    category: 'motion', status: 'live', tech: ['Canvas API', 'WebCodecs'],
+    path: '/tools/mf-doom', index: '024', thumbnail: '/tool-thumbnails/mf-doom.webp',
+  },
+  {
     id: 'naaam',
     slug: 'naaam',
     name: 'Ñaaam',
