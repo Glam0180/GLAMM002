@@ -18,19 +18,25 @@ function lettering(ctx, phase, s) {
   ctx.strokeStyle='#100d15'
   ctx.lineWidth=s.stroke
   ctx.lineJoin='round'
-  const vanishing=2220
-  for(let start=20-(phase*s.travel%1)*period;start<2250;start+=period){
+  const roofSlope=431/1080,baseSlope=-174/1080
+  const vanishing=(1132+103)/(roofSlope-baseSlope)
+  const farEdge=1080/(1-1080/vanishing)
+  const offset=(phase*s.travel%1)*period
+  for(let start=20+offset-period;start<farEdge+period;start+=period){
     let origin=start
     for(const ch of phrase){
       const glyph=letters[ch]
-      if(origin+glyph.width*unit>0 && origin<2200){
+      if(origin+glyph.width*unit*1.2>0 && origin<farEdge+glyph.width*unit*.2){
         ctx.beginPath()
         for(const contour of glyph.paths){
           contour.forEach(([gx,gy],index)=>{
             const u=origin+gx*unit + glyph.width*unit*(s.stretch/100-1)*(gx/glyph.width-.5)
             const x=u/(1+u/vanishing)
-            const bottom=1095-.158*x
-            const top=45+.30*x
+            const roof=-103+roofSlope*x
+            const floor=1132+baseSlope*x
+            const margin=(floor-roof)*.048
+            const bottom=floor-margin
+            const top=Math.max(24,roof+margin)
             const y=bottom-(bottom-top)*s.height/100*gy/capHeight
             if(index===0)ctx.moveTo(x,y)
             else ctx.lineTo(x,y)
@@ -82,7 +88,7 @@ export function createScene(canvas,base,wall,figures,...sprites){
     ctx.scale(1.035,1.035)
     ctx.translate(-540,-720)
     ctx.drawImage(figures,0,0,1080,1440)
-    const pulse=Math.max(0,1-Math.abs(phase-.31)/.014,1-Math.abs(phase-.79)/.011)
+    const pulse=Math.max(0,...[.12,.33,.51,.57,.82].map(at=>1-Math.abs(phase-at)/.013))
     if(pulse>0 && s.blink){
       // Compress the original eye artwork inside each mask opening.
       for(const [x,y,w,h,tilt] of [[253,510,35,13,.12],[310,498,15,12,-.56]]){
