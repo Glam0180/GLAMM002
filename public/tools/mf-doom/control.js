@@ -38,7 +38,13 @@ const groups=[
   ['Escena',[
     ['depth','Paralaje',0,100,1,'%'],['cloudSpeed','Paso de nubes',0,3,1,'×'],
     ['smoke','Bocanadas',1,14,1,''],['zigzag','Zigzag de humo',0,140,1,' px'],
-    ['duration','Duración',4,20,1,' s']
+    ['blink','Parpadeo',0,100,1,'%'],['duration','Duración',4,20,1,' s']
+  ]],
+  ['Color',[
+    ['hue','Tono',-180,180,1,'°'],['saturation','Saturación',0,200,1,'%'],['contrast','Contraste',50,175,1,'%']
+  ]],
+  ['Semitono',[
+    ['dots','Intensidad',0,100,1,'%'],['pitch','Separación',3,24,1,' px'],['dotSize','Radio de punto',10,65,1,'%']
   ]]
 ]
 for (const [section,controls] of groups) {
@@ -89,19 +95,12 @@ for (const [section,controls] of groups) {
   }
 }
 let playing=true,exporting=false,phase=0,previous=null
-const pointer={x:0,y:0}
-canvas.onpointermove=e=>{
-  const rect=canvas.getBoundingClientRect()
-  pointer.x=2*(e.clientX-rect.left)/rect.width-1
-  pointer.y=2*(e.clientY-rect.top)/rect.height-1
-}
-canvas.onpointerleave=()=>{pointer.x=0;pointer.y=0}
 function frame(now){
   const dt=playing&&previous!==null?Math.min(.1,(now-previous)/1000):0
   previous=now
   if(!exporting){
     phase=(phase+dt/settings.duration)%1
-    scene.loop(phase,settings,pointer)
+    scene.loop(phase,settings)
   }
   requestAnimationFrame(frame)
 }
