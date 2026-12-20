@@ -1,15 +1,19 @@
 import {letters,capHeight} from './letters.js'
 
-export const defaults = {height:100,width:100,stretch:100,tracking:0,stroke:5,
-  travel:1,depth:55,cloudSpeed:1,smoke:7,zigzag:70,duration:8,
-  blink:80,hue:0,saturation:100,contrast:100,dots:0,pitch:8,dotSize:30}
+export const defaults = {first:'COCO',second:'MANGO',height:102,width:99,stretch:109,tracking:0,stroke:3,
+  travel:1,depth:100,cloudSpeed:1,smoke:7,zigzag:70,duration:13,
+  blink:80,hue:-46,saturation:114,contrast:100,dots:16,pitch:10,dotSize:30}
 const tau = Math.PI*2
 const phrase = 'COCO MANGO '
 const advance = [...phrase].reduce((sum,ch)=>sum+letters[ch].width,0)
 
 function lettering(ctx, phase, s) {
   const unit = 2110/advance*s.width/100
-  const period = advance*unit + phrase.length*s.tracking
+  const text=[s.first,s.second].map(part=>part.trim()).filter(Boolean).join(' ').normalize('NFC').toUpperCase()
+  if(!text)return
+  const glyphs=Array.from(text+' ',ch=>letters[ch]||letters['?'])
+  const step=glyph=>Math.max(3,glyph.width*unit+s.tracking)
+  const period=glyphs.reduce((sum,glyph)=>sum+step(glyph),0)
   const gradient = ctx.createLinearGradient(260,0,530,1080)
   gradient.addColorStop(0,'#00d09e')
   gradient.addColorStop(.38,'#00efad')
@@ -24,8 +28,7 @@ function lettering(ctx, phase, s) {
   const offset=(phase*s.travel%1)*period
   for(let start=20+offset-period;start<farEdge+period;start+=period){
     let origin=start
-    for(const ch of phrase){
-      const glyph=letters[ch]
+    for(const glyph of glyphs){
       if(origin+glyph.width*unit*1.2>0 && origin<farEdge+glyph.width*unit*.2){
         ctx.beginPath()
         for(const contour of glyph.paths){
@@ -46,7 +49,7 @@ function lettering(ctx, phase, s) {
         ctx.fill()
         if(s.stroke)ctx.stroke()
       }
-      origin+=glyph.width*unit+s.tracking
+      origin+=step(glyph)
     }
   }
 }

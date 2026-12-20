@@ -52,6 +52,20 @@ for (const [section,controls] of groups) {
   heading.className='y-sec'
   heading.textContent=section
   $('sliders').append(heading)
+  if(section==='COCO MANGO'){
+    heading.textContent='Ticker'
+    for(const [key,title] of [['first','Texto 1'],['second','Texto 2']]){
+      const label=document.createElement('label')
+      label.className='y-row y-lab'
+      label.textContent=title
+      const field=document.createElement('input')
+      Object.assign(field,{type:'text',id:'doom-'+key,maxLength:64,value:settings[key]})
+      field.className='cam-btn'
+      field.addEventListener('input',()=>{settings[key]=field.value})
+      label.append(field)
+      $('sliders').append(label)
+    }
+  }
   for(const [key,label,min,max,step,unit] of controls) {
     const row=document.createElement('label')
     row.className='y-row'
@@ -112,6 +126,16 @@ $('play').onclick=()=>{
 GlamRec.montar({contenedor:$('recSlot'),clase:'cam-btn',nombre:'mf-doom',manual:false,
   ancho:RW,alto:RH,aspecto:RW/RH,dibujar(ctx,w,h){ctx.drawImage(canvas,0,0,w,h)},
   alIniciar(){ $('bLoop').disabled=true },alTerminar(){ $('bLoop').disabled=false }})
+$('bPng').onclick=()=>{
+  canvas.toBlob(blob=>{
+    if(!blob){$('loopInfo').textContent='No se pudo guardar el PNG.';return}
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='mf-doom-1080x1440.png'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  },'image/png')
+}
 $('bLoop').onclick=async()=>{
   if(exporting) return
   const info=$('loopInfo')
