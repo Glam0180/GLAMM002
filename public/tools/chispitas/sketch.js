@@ -13,7 +13,7 @@ const P={
   // caja y túnel
   azul:'#003ffa', tunelLuz:92, tunelFondo:26, chispas:46, chispaTam:100, chispaA:'#fff500', chispaB:'#ffffff', chispaC:'#dccbe8',
   // afiche
-  layout:'afiche', tipo:1, t1:'LLEVE LLEVE LLEVE', t2:'$12LKS', t3:'VELITAS|NOCHEBUENA|AÑO VIEJO', t4:'CHISPITA|MARIPOSA', t5:'SI SE ASUSTA SE QUEMA'
+  layout:'afiche', tipo:1, cintaTam:70, cintaX:0, cintaY:0, t1:'LLEVE LLEVE LLEVE', t2:'$12LKS', t3:'VELITAS|NOCHEBUENA|AÑO VIEJO', t4:'CHISPITA|MARIPOSA', t5:'SI SE ASUSTA SE QUEMA'
 };
 const params=P;
 const W=1080,H=1920,gap=10,boxWidth=930,boxHeight=166,depth=34;
@@ -567,7 +567,7 @@ function renderEditorial(){
   // Cinta amarilla sobre un arco, con contorno negro y letra gruesa en minúscula.
   const phrases=parts('t5').map(v=>v.trim().toLowerCase()).filter(Boolean).slice(0,2);
   phrases.forEach((phrase,k)=>{
-    const two=phrases.length>1, cx=two?(k?790:285):365, r=two?430:540, top=1430, thick=two?58:74, limit=two?410:570;
+    const two=phrases.length>1, cx=two?(k?790:285):275, r=two?430:540, top=1456, thick=two?58:74, limit=two?410:570;
     let size=two?40:52;
     const setFont=()=>c.font='700 '+size+'px Rubik, sans-serif';
     setFont();
@@ -575,12 +575,14 @@ function renderEditorial(){
     if(wide>limit){size*=limit/wide;setFont();}
     const letters=[...phrase], before=n=>c.measureText(letters.slice(0,n).join('')).width;
     const total=before(letters.length), half=(total/2+26)/r;
-    c.save();c.translate(cx,top+r);c.rotate((k?.05:-.07)+jitter(k+700)*.012);
+    // El tamaño escala desde el centro de la cinta; el trazo se queda siempre en 2 px.
+    const grow=P.cintaTam/100;
+    c.save();c.translate(cx+P.cintaX,top+P.cintaY);c.scale(grow,grow);c.translate(0,r);c.rotate((k?.05:-.07)+jitter(k+700)*.012);
     c.beginPath();
     c.arc(0,0,r+thick/2,-Math.PI/2-half,-Math.PI/2+half);
     c.arc(0,0,r-thick/2,-Math.PI/2+half,-Math.PI/2-half,true);
     c.closePath();
-    c.fillStyle='#f6ec2c';c.strokeStyle=ink;c.lineWidth=4;c.lineJoin='miter';c.fill();c.stroke();
+    c.fillStyle='#f6ec2c';c.strokeStyle=ink;c.lineWidth=2/grow;c.lineJoin='miter';c.fill();c.stroke();
     c.fillStyle=ink;c.textAlign='center';
     letters.forEach((letter,n)=>{
       const middle=(before(n)+before(n+1))/2-total/2;

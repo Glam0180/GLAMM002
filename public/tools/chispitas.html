@@ -199,6 +199,8 @@
             <div class="y-tlab">texto en curva</div>
             <input id="t5" class="y-txt" type="text" maxlength="80" spellcheck="false">
             <div class="y-hint">separa con | para repartir en columnas o líneas</div>
+            <div class="y-tlab">cinta del texto en curva</div>
+            <div id="slCinta"></div>
 
             <div class="y-sec">fondo</div>
             <div class="y-btns" id="estilos">
@@ -363,6 +365,9 @@ const eBtns=[...document.querySelectorAll('[data-e]')];
 eBtns.forEach(b=>b.addEventListener('click',()=>{ Object.assign(P,ESTILOS[b.dataset.e]); C.poner('estilo',b.dataset.e); repaint(); }));
 painters.push(()=>eBtns.forEach(b=>marca(b,b.dataset.e===P.estilo)));
 colorRow('colFondo','bg','Fondo'); colorRow('colFondo','mid','Intermedio'); colorRow('colFondo','spark','Chispa');
+slider('slCinta','cintaTam','Tamaño (%)',30,160,1);
+slider('slCinta','cintaX','Posición X (px)',-300,800,1);
+slider('slCinta','cintaY','Posición Y (px)',-1100,400,1);
 slider('slFondo','sparkFps','Cuadros por segundo',1,24,1);
 slider('slFondo','sparkPoints','Número de puntas',8,48,1);
 slider('slFondo','sparkSize','Tamaño (%)',0,160,1);
