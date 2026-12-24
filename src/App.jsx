@@ -17,6 +17,7 @@ import Corredor from '@pages/tools/Corredor'
 import Estela from '@pages/tools/Estela'
 import PosterFrame from '@tools/cascada'
 import Cascada from '@pages/tools/Cascada'
+import Chispitas from '@pages/tools/Chispitas'
 import TipografiaAdaptativa from '@pages/tools/TipografiaAdaptativa'
 import PosterGenerativo from '@pages/tools/PosterGenerativo'
 import FaceTracking from '@pages/tools/FaceTracking'
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="tools/pradera" element={<PosterFrame src="/tools/pradera.html" title="Pradera" />} />
         <Route path="tools/rocio" element={<PosterFrame src="/tools/rocio.html" title="Rocío" />} />
         <Route path="tools/cascada" element={<Cascada />} />
+        <Route path="tools/chispitas" element={<Chispitas />} />
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="tools/floralis" element={<Floralis />} />

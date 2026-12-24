@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <script src="/tools/glam-invert.js"></script>
+  <script src="/tools/glam-rec.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <title>STUDIO GLAM — CHISPITAS</title>
+  <link rel="stylesheet" href="/tools/poster-panel.css">
+  <style>
+    /* ═════════ CHISPITAS ═════════ */
+    #sketch-holder { position: relative; overflow: hidden; background: #000; }
+    #sketch-holder canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+    #sidebar { width: 236px; }
+    .y-panel { gap: 10px; padding: 12px 12px 14px; }
+    .y-sec {
+      font-size: 8px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+      color: var(--red); display: flex; align-items: center; gap: 6px; margin-top: 2px;
+    }
+    .y-sec::after { content: ''; flex: 1; height: 1px; background: var(--red-faint); }
+    .y-row { display: flex; flex-direction: column; gap: 4px; }
+    .y-lab {
+      font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: var(--red-dim);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .y-num, .y-hex {
+      width: 54px; flex: none; font: inherit; font-size: 9px; letter-spacing: .04em; text-align: right;
+      color: var(--red); background: var(--black); border: 1px solid var(--red-faint); padding: 2px 4px; outline: none;
+      font-variant-numeric: tabular-nums; -moz-appearance: textfield;
+    }
+    .y-num::-webkit-inner-spin-button, .y-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .y-hex { width: 62px; text-transform: uppercase; text-align: left; }
+    .y-num:focus, .y-hex:focus { border-color: var(--red); }
+    .y-panel input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 3px; margin: 3px 0; outline: none; cursor: pointer;
+      background: linear-gradient(to right, var(--red) var(--val, 50%), rgba(var(--g-red-rgb), .2) var(--val, 50%));
+    }
+    .y-panel input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 9px; height: 9px;
+      background: var(--black); border: 1px solid var(--black); box-shadow: 0 0 0 1px var(--red); cursor: pointer;
+    }
+    .y-panel input[type=range]::-moz-range-thumb {
+      width: 9px; height: 9px; border-radius: 0;
+      background: var(--black); border: 1px solid var(--black); box-shadow: 0 0 0 1px var(--red); cursor: pointer;
+    }
+    .y-panel input[type=range]::-moz-range-track { height: 3px; background: rgba(var(--g-red-rgb), .2); }
+    .y-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .y-btns.tres { grid-template-columns: 1fr 1fr 1fr; }
+    .y-btns.cuatro { grid-template-columns: repeat(4, 1fr); }
+    .y-btns .cam-btn { width: 100%; padding-left: 2px; padding-right: 2px; }
+    .cam-btn[aria-pressed="true"] { background: var(--red); color: var(--g-black); }
+    .cam-btn:disabled { opacity: .4; cursor: default; }
+    .y-hint { font-size: 7px; line-height: 1.7; letter-spacing: .06em; color: var(--red-dim); text-transform: uppercase; }
+    .y-crow { display: flex; align-items: center; gap: 6px; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: var(--red-dim); }
+    .y-crow span { flex: 1; }
+    .y-crow input[type=color] {
+      -webkit-appearance: none; appearance: none; width: 26px; height: 16px; padding: 0; cursor: pointer;
+      border: 1px solid var(--red); background: var(--black);
+    }
+    .y-crow input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+    .y-crow input[type=color]::-webkit-color-swatch { border: none; }
+    .y-crow input[type=color]::-moz-color-swatch { border: none; }
+    .y-txt {
+      width: 100%; font: inherit; font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--red); background: var(--black); border: 1px solid var(--red-faint); padding: 5px 6px; outline: none;
+    }
+    .y-txt:focus { border-color: var(--red); }
+    .y-tlab { font-size: 7px; letter-spacing: .14em; text-transform: uppercase; color: var(--red-dim); margin-bottom: -5px; }
+    .y-tex { display: flex; flex-direction: column; gap: 4px; }
+    .y-tex img { width: 100%; display: block; border: 1px solid var(--red-faint); object-fit: cover; background: var(--black); }
+    .y-tex img[data-face=frente] { aspect-ratio: 930 / 166; }
+    .y-tex img[data-face=costado] { aspect-ratio: 930 / 34; }
+    .y-tex.suelta img { border-color: var(--red); }
+    @media (max-width: 768px) {
+      .daisy-canvas { aspect-ratio: 1080 / 1920; }
+      #sidebar { flex-direction: column; }
+      #sidebar > .win { flex: none; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="master-bar">
+    <span class="slz">///</span>
+    <div class="dot5"></div>
+    <svg class="mhouse" id="mhouse" viewBox="0 0 24 24" width="14" height="14" fill="var(--black)" role="button" aria-label="Volver al inicio" title="Volver al inicio">
+      <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+    </svg>
+    <span class="mtitle">STUDIO GLAM</span>
+    <span class="msep">—</span>
+    <span class="msub">CHISPITAS</span>
+    <div class="mright">
+      <div class="mctrl">—</div>
+      <div class="mctrl">□</div>
+      <div class="mctrl mctrl--close" id="mclose" role="button" aria-label="Cerrar y volver al inicio" title="Cerrar">✕</div>
+    </div>
+    <span class="slz">///</span>
+  </div>
+
+  <div id="stage">
+    <div id="frame">
+      <div class="win" id="viewport">
+        <div class="win__bar">
+          <span class="slz">///</span>
+          <div class="win__bar-dot"></div>
+          <span class="win__bar-title">VIEWPORT.CHISPITAS</span>
+          <span class="win__bar-sub">1080×1920</span>
+          <div class="win__bar-controls">
+            <div class="win__ctrl">—</div>
+            <div class="win__ctrl">□</div>
+            <div class="win__ctrl" id="wclose" role="button" aria-label="Cerrar" title="Cerrar">✕</div>
+          </div>
+        </div>
+        <div class="daisy-main">
+          <div class="daisy-canvas-wrap">
+            <!-- Lienzo 1080×1920: loop de cajas en 3D (p5.js WEBGL + GSAP) -->
+            <div class="daisy-canvas" id="sketch-holder" aria-label="Loop de cajas de chispitas"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sidebar">
+        <div class="win">
+          <div class="win__bar">
+            <span class="slz">///</span>
+            <div class="win__bar-dot"></div>
+            <span class="win__bar-title">CAJA Y MOVIMIENTO</span>
+            <div class="win__bar-controls"><div class="win__ctrl">—</div><div class="win__ctrl">□</div></div>
+          </div>
+          <div class="daisy-panel y-panel">
+            <div class="y-sec">texturas de la caja</div>
+            <div class="y-tlab">frente · 4030×720</div>
+            <div class="y-tex" data-tex="frente">
+              <img data-face="frente" src="/tools/chispitas/frente.webp" alt="Textura actual: frente">
+              <div class="y-btns">
+                <button type="button" class="cam-btn" data-cargar="frente">↑ CARGAR</button>
+                <button type="button" class="cam-btn" data-original="frente">ORIGINAL</button>
+              </div>
+              <input type="file" accept="image/*" data-file="frente" hidden>
+            </div>
+            <div class="y-tlab">costados · 4030×148</div>
+            <div class="y-tex" data-tex="costado">
+              <img data-face="costado" src="/tools/chispitas/costado.webp" alt="Textura actual: costados">
+              <div class="y-btns">
+                <button type="button" class="cam-btn" data-cargar="costado">↑ CARGAR</button>
+                <button type="button" class="cam-btn" data-original="costado">ORIGINAL</button>
+              </div>
+              <input type="file" accept="image/*" data-file="costado" hidden>
+            </div>
+            <div class="y-hint" id="texInfo">png, jpg, webp o svg · también puedes soltar la imagen encima</div>
+            <div id="colCaja" class="y-row"></div>
+
+            <div class="y-sec">loop</div>
+            <div class="y-row">
+              <div class="y-lab"><span id="escena">apertura</span><span id="reloj">0.0 / 25.0 s</span></div>
+              <input id="barra" type="range" min="0" max="25" step="0.01" value="0" aria-label="Recorrido del loop">
+            </div>
+            <div class="y-btns">
+              <button type="button" class="cam-btn" id="bPlay" aria-pressed="true">▶ EN LOOP</button>
+              <button type="button" class="cam-btn" id="bIni">⟲ REINICIAR</button>
+            </div>
+            <button type="button" class="cam-btn" id="bDrop" aria-pressed="false">REPETIR DESCENSO</button>
+            <div id="slMov"></div>
+            <div class="y-sec">túnel</div>
+            <div id="slTunel"></div>
+            <div id="colTunel" class="y-row"></div>
+            <div class="y-hint">las chispas viven solo dentro de la caja · mira de 21 a 24 s</div>
+          </div>
+        </div>
+
+        <div class="win">
+          <div class="win__bar">
+            <span class="slz">///</span>
+            <div class="win__bar-dot"></div>
+            <span class="win__bar-title">AFICHE, FONDO Y EXPORTAR</span>
+            <div class="win__bar-controls"><div class="win__ctrl">—</div><div class="win__ctrl">□</div></div>
+          </div>
+          <div class="daisy-panel y-panel">
+            <div class="y-sec">afiche</div>
+            <div class="y-btns">
+              <button type="button" class="cam-btn" id="bAfiche" aria-pressed="true">TEXTOS</button>
+              <button type="button" class="cam-btn" id="bTipo">GORDA ↻</button>
+            </div>
+            <div class="y-tlab">franja superior</div>
+            <input id="t1" class="y-txt" type="text" maxlength="80" spellcheck="false">
+            <div class="y-tlab">precio o fechas</div>
+            <input id="t2" class="y-txt" type="text" maxlength="80" spellcheck="false">
+            <div class="y-tlab">bajo el precio</div>
+            <input id="t3" class="y-txt" type="text" maxlength="80" spellcheck="false">
+            <div class="y-tlab">letras grandes</div>
+            <input id="t4" class="y-txt" type="text" maxlength="80" spellcheck="false">
+            <div class="y-tlab">texto en curva</div>
+            <input id="t5" class="y-txt" type="text" maxlength="80" spellcheck="false">
+            <div class="y-hint">separa con | para repartir en columnas o líneas</div>
+
+            <div class="y-sec">fondo</div>
+            <div class="y-btns" id="estilos">
+              <button type="button" class="cam-btn" data-e="boom">EXPLOSIÓN</button>
+              <button type="button" class="cam-btn" data-e="simple">DESTELLO</button>
+            </div>
+            <div id="colFondo" class="y-row"></div>
+            <div id="slFondo"></div>
+
+            <div class="y-sec">vista previa</div>
+            <div class="y-btns">
+              <button type="button" class="cam-btn" data-q="1" aria-pressed="true">100%</button>
+              <button type="button" class="cam-btn" data-q="0.5" aria-pressed="false">50% · RÁPIDA</button>
+            </div>
+            <button type="button" class="cam-btn" id="bReset">RESTABLECER AJUSTES</button>
+
+            <div class="y-sec">exportar</div>
+            <button type="button" class="cam-btn" id="bLoop">● EXPORTAR LOOP MP4 (1080×1920)</button>
+            <button type="button" class="cam-btn" id="bCancel" hidden>✕ CANCELAR</button>
+            <div class="y-hint" id="loopInfo">cuadro por cuadro a 60 fps y con doble resolución interna: bordes limpios y loop exacto</div>
+            <button type="button" class="cam-btn" id="bPng">↓ PNG DEL CUADRO (2160×3840)</button>
+
+            <div class="y-sec">grabar en vivo</div>
+            <div class="cam-wrap" id="recSlot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ip" id="infoPanel">
+      <div class="ip__bar" id="infoPanelBar">
+        <span class="ip__slz">///</span>
+        <span class="ip__dot"></span>
+        <span class="ip__title">cómo usar — chispitas</span>
+        <div class="ip__ctrls">
+          <span class="ip__ctrl" id="infoMin" title="Minimizar">—</span>
+          <span class="ip__ctrl" id="infoClose" title="Cerrar">✕</span>
+        </div>
+      </div>
+      <div class="ip__body" id="infoBody">
+        <p class="ip__desc">cajas de luces de bengala en un loop de 25 s: giran, caen, se arquean, y la cámara atraviesa la última para volver al inicio.</p>
+        <ol class="ip__steps">
+          <li>carga tus texturas para el frente y los costados</li>
+          <li>elige el azul de solapas y túnel para que combine</li>
+          <li>recorre el loop con la barra y ajusta el movimiento</li>
+          <li>cambia textos, tipografía y colores del fondo</li>
+          <li>exporta el loop en mp4 1080×1920</li>
+        </ol>
+      </div>
+    </div>
+    <div class="ip-bubble" id="infoBubble" style="display:none;" title="Mostrar instrucciones">?</div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.13/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script src="/tools/chispitas/sketch.js"></script>
+  <script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const C=window.Chispitas, P=C.P, INICIAL={...P};
+function goHome(){ try{ if(window.top&&window.top!==window) window.top.location.href='/'; else window.location.href='/'; }catch(e){ window.location.href='/'; } }
+$('mhouse').addEventListener('click',goHome); $('mclose').addEventListener('click',goHome); $('wclose').addEventListener('click',goHome);
+
+/* ─────────── encaje del lienzo 9:16 en el viewport ─────────── */
+const frameEl=$('frame'),viewportEl=$('viewport'),sidebarEl=$('sidebar'),winBarEl=document.querySelector('#viewport .win__bar');
+const RW=1080,RH=1920;
+function fitStage(){
+  frameEl.style.width='';frameEl.style.height='';viewportEl.style.width='';
+  if(window.matchMedia('(max-width: 768px)').matches) return;
+  const sb=$('stage').getBoundingClientRect(),pad=20,bw=2,gap=5,sw=sidebarEl.offsetWidth,cw=bw*2,ch=winBarEl.offsetHeight+bw*2;
+  const maxW=sb.width-8-pad*2-gap-sw-cw,maxH=sb.height-8-pad*2-ch;let h=maxH,w=h*RW/RH;if(w>maxW){w=maxW;h=w*RH/RW;}
+  w=Math.max(120,Math.floor(w));h=Math.max(160,Math.floor(h));
+  viewportEl.style.width=(w+cw)+'px';frameEl.style.width=(w+cw+gap+sw+pad*2)+'px';frameEl.style.height=(h+ch+pad*2)+'px';}
+addEventListener('resize',fitStage); fitStage(); addEventListener('load',fitStage);
+
+/* ─────────── panel ─────────── */
+function relleno(el){ const v=(el.value-el.min)/(el.max-el.min)*100; el.style.setProperty('--val',v+'%'); }
+const fmt=v=>Number.isInteger(+v)?String(+v):(+v).toFixed(2);
+const painters=[]; const repaint=()=>painters.forEach(f=>f());
+function slider(cont,key,label,min,max,step){
+  const r=document.createElement('div'); r.className='y-row';
+  r.innerHTML=`<div class="y-lab"><span>${label}</span><input class="y-num" type="number" step="any"></div><input type="range" min="${min}" max="${max}" step="${step}">`;
+  const s=r.querySelector('input[type=range]'), num=r.querySelector('.y-num');
+  const pinta=()=>{ num.value=fmt(P[key]); s.value=Math.min(max,Math.max(min,P[key])); relleno(s); };
+  pinta(); painters.push(pinta);
+  s.addEventListener('input',()=>{ C.poner(key,parseFloat(s.value)); num.value=fmt(P[key]); relleno(s); });
+  num.addEventListener('change',()=>{ const v=parseFloat(num.value); if(Number.isFinite(v)) C.poner(key,Math.min(max,Math.max(min,v))); pinta(); });
+  $(cont).appendChild(r);
+}
+function colorRow(cont,key,label){
+  const f=document.createElement('label'); f.className='y-crow';
+  f.innerHTML=`<span>${label}</span><input type="color"><input class="y-hex" type="text" maxlength="7" spellcheck="false">`;
+  const sel=f.querySelector('input[type=color]'), hex=f.querySelector('.y-hex');
+  painters.push(()=>{ sel.value=P[key].toLowerCase(); hex.value=P[key].toUpperCase(); });
+  sel.addEventListener('input',()=>{ C.poner(key,sel.value); hex.value=P[key].toUpperCase(); });
+  hex.addEventListener('change',()=>{ let v=hex.value.trim(); if(!v.startsWith('#')) v='#'+v; if(/^#[0-9a-fA-F]{6}$/.test(v)) C.poner(key,v.toLowerCase()); repaint(); });
+  $(cont).appendChild(f);
+}
+const marca=(b,on)=>b.setAttribute('aria-pressed',!!on);
+
+/* ─────────── texturas ─────────── */
+const enlaces={};
+async function ponerTextura(cara,file){
+  const img=document.querySelector(`img[data-face=${cara}]`), caja=document.querySelector(`[data-tex=${cara}]`);
+  if(!file){ await C.textura(cara,null); img.src=`/tools/chispitas/${cara}.webp`; caja.classList.remove('suelta'); return; }
+  if(!file.type.startsWith('image/')){ $('texInfo').textContent='ese archivo no es una imagen'; return; }
+  const url=URL.createObjectURL(file);
+  try{
+    await C.textura(cara,url);
+    if(enlaces[cara]) URL.revokeObjectURL(enlaces[cara]);
+    enlaces[cara]=url; img.src=url;
+    $('texInfo').textContent=`${cara}: ${file.name}`;
+  }catch(e){ URL.revokeObjectURL(url); $('texInfo').textContent='no se pudo leer la imagen'; }
+}
+document.querySelectorAll('[data-tex]').forEach(caja=>{
+  const cara=caja.dataset.tex, entrada=caja.querySelector('input[type=file]');
+  caja.querySelector('[data-cargar]').addEventListener('click',()=>entrada.click());
+  caja.querySelector('[data-original]').addEventListener('click',()=>{ ponerTextura(cara,null); $('texInfo').textContent=`${cara}: textura original`; });
+  entrada.addEventListener('change',()=>{ if(entrada.files[0]) ponerTextura(cara,entrada.files[0]); entrada.value=''; });
+  caja.addEventListener('dragover',e=>{ e.preventDefault(); caja.classList.add('suelta'); });
+  caja.addEventListener('dragleave',()=>caja.classList.remove('suelta'));
+  caja.addEventListener('drop',e=>{ e.preventDefault(); caja.classList.remove('suelta'); if(e.dataTransfer.files[0]) ponerTextura(cara,e.dataTransfer.files[0]); });
+});
+colorRow('colCaja','azul','Color de solapas y túnel');
+
+/* ─────────── loop ─────────── */
+const pintaPlay=()=>{ marca($('bPlay'),!C.pausado); $('bPlay').textContent=C.pausado?'❚❚ PAUSA':'▶ EN LOOP'; marca($('bDrop'),C.repetir); };
+$('bPlay').addEventListener('click',()=>{ C.pausado=!C.pausado; pintaPlay(); });
+$('bIni').addEventListener('click',()=>{ C.ir(0); C.pausado=false; pintaPlay(); });
+$('bDrop').addEventListener('click',()=>{ C.repetir=!C.repetir; pintaPlay(); });
+$('barra').addEventListener('input',e=>{ C.ir(+e.target.value); C.pausado=true; pintaPlay(); });
+C.alAvanzar=(t,escena)=>{ const b=$('barra'); b.value=t; relleno(b); $('reloj').textContent=t.toFixed(1)+' / 25.0 s'; $('escena').textContent=escena; };
+slider('slMov','speed','Velocidad global',0.25,2.5,0.05);
+slider('slMov','ticker','Duración de la apertura (s)',3,6,0.1);
+slider('slMov','dive','Duración del final (s)',6,9.5,0.1);
+slider('slMov','turn','Cascada: cada vuelta (s)',0.8,3,0.05);
+slider('slMov','spread','Cascada: desfase (s)',0,2.4,0.05);
+slider('slMov','turns','Vueltas por caja',1,3,1);
+slider('slMov','stair','Desfase de entrada (ms)',0,100,1);
+slider('slMov','camera','Inclinación de cámara (°)',0,45,1);
+slider('slMov','space','Apertura entre filas (px)',0,90,1);
+slider('slMov','shade','Luz en las caras (%)',0,100,1);
+
+/* ─────────── túnel ─────────── */
+slider('slTunel','tunelLuz','Luz en la boca (%)',30,120,1);
+slider('slTunel','tunelFondo','Luz al fondo (%)',0,100,1);
+slider('slTunel','chispas','Cantidad de chispas',0,120,1);
+slider('slTunel','chispaTam','Tamaño de chispas (%)',30,220,1);
+colorRow('colTunel','chispaA','Chispa 1'); colorRow('colTunel','chispaB','Chispa 2'); colorRow('colTunel','chispaC','Chispa 3');
+
+/* ─────────── afiche y fondo ─────────── */
+const TIPOS=['CÍRCULOS','GORDA','CURSIVA','BLOQUE','MÁQUINA'];
+for(const k of ['t1','t2','t3','t4','t5']){ painters.push(()=>{ $(k).value=P[k]; }); $(k).addEventListener('input',e=>C.poner(k,e.target.value)); }
+painters.push(()=>{ $('bTipo').textContent=TIPOS[P.tipo]+' ↻'; marca($('bAfiche'),P.layout==='afiche'); });
+$('bTipo').addEventListener('click',()=>{ C.poner('tipo',(P.tipo+1)%TIPOS.length); repaint(); });
+$('bAfiche').addEventListener('click',()=>{ C.poner('layout',P.layout==='afiche'?'no':'afiche'); repaint(); });
+const ESTILOS={boom:{bg:'#e8e8e8',mid:'#fa9ff0',spark:'#ffe92b'},simple:{bg:'#f0f0f0',mid:'#ff9a1f',spark:'#eaff2f'}};
+const eBtns=[...document.querySelectorAll('[data-e]')];
+eBtns.forEach(b=>b.addEventListener('click',()=>{ Object.assign(P,ESTILOS[b.dataset.e]); C.poner('estilo',b.dataset.e); repaint(); }));
+painters.push(()=>eBtns.forEach(b=>marca(b,b.dataset.e===P.estilo)));
+colorRow('colFondo','bg','Fondo'); colorRow('colFondo','mid','Intermedio'); colorRow('colFondo','spark','Chispa');
+slider('slFondo','sparkFps','Cuadros por segundo',1,24,1);
+slider('slFondo','sparkPoints','Número de puntas',8,48,1);
+slider('slFondo','sparkSize','Tamaño (%)',0,160,1);
+slider('slFondo','sparkLength','Largo de puntas (%)',0,200,1);
+slider('slFondo','sparkChaos','Irregularidad (%)',0,100,1);
+$('bReset').addEventListener('click',()=>{ for(const k in INICIAL) if(P[k]!==INICIAL[k]) C.poner(k,INICIAL[k]); repaint(); });
+repaint();
+
+// calidad de la vista previa
+let calidad=1;
+const qBtns=[...document.querySelectorAll('[data-q]')];
+const ponCalidad=q=>{ calidad=q; C.calidad(q); qBtns.forEach(x=>marca(x,+x.dataset.q===q)); };
+qBtns.forEach(b=>b.addEventListener('click',()=>{ if(!exportando) ponCalidad(+b.dataset.q); }));
+
+/* ─────────── grabar en tiempo real (mismo grabador del resto de herramientas) ─────────── */
+const lienzo=()=>document.querySelector('#sketch-holder canvas');
+let previa=1;
+const rec=GlamRec.montar({contenedor:$('recSlot'),clase:'cam-btn',nombre:'chispitas',manual:true,ancho:RW,alto:RH,aspecto:RW/RH,info:'story / reel',
+  alIniciar(){ previa=calidad; if(calidad<1) ponCalidad(1); }, alTerminar(){ if(previa!==calidad) ponCalidad(previa); },
+  dibujar(c,w,h){ const cv=lienzo(); if(cv) c.drawImage(cv,0,0,w,h); }});
+C.alPintar=()=>{ if(!exportando) rec.frame(); };
+
+/* ─────────── exportar: loop MP4 cuadro por cuadro y PNG ─────────── */
+function cargarMuxer(){
+  if(window.Mp4Muxer) return Promise.resolve();
+  return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src='/tools/lib/mp4-muxer.min.js'; s.onload=ok; s.onerror=ko; document.head.appendChild(s); });
+}
+function bajar(blob,nombre){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nombre; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+const respira=()=>new Promise(r=>setTimeout(r,0));
+const BTN_LOOP=$('bLoop').textContent;
+var exportando=false, cancelado=false;
+$('bCancel').addEventListener('click',()=>{ cancelado=true; });
+// Dibuja al doble y sin que corra el reloj; al terminar deja todo como estaba.
+async function enAlta(tarea){
+  const antes={t:C.tiempo,p:C.pausado,q:calidad};
+  exportando=true; C.detener(); C.calidad(2);
+  try{ return await tarea(); }
+  finally{ C.calidad(antes.q); C.ir(antes.t); C.pausado=antes.p; exportando=false; C.seguir(); pintaPlay(); }
+}
+async function exportLoop(){
+  const btn=$('bLoop'), info=$('loopInfo');
+  if(exportando) return;
+  if(rec.grabando&&rec.grabando()){ info.textContent='detén primero la grabación en vivo'; return; }
+  if(typeof VideoEncoder==='undefined'){ info.textContent='este navegador no puede exportar mp4 (usa chrome o edge)'; return; }
+  const FPS=60, BR=60e6, n=Math.round(C.LOOP/P.speed*FPS);
+  let codec=null;
+  for(const c of ['avc1.640033','avc1.64002A','avc1.4D0033']){ try{ const r=await VideoEncoder.isConfigSupported({codec:c,width:RW,height:RH,bitrate:BR,framerate:FPS}); if(r&&r.supported){ codec=c; break; } }catch(e){} }
+  if(!codec){ info.textContent='el navegador no codifica h.264 a este tamaño'; return; }
+  try{ await cargarMuxer(); }catch(e){ info.textContent='no se pudo cargar el exportador'; return; }
+  btn.disabled=true; $('bPng').disabled=true; $('bCancel').hidden=false; cancelado=false;
+  const cv=document.createElement('canvas'); cv.width=RW; cv.height=RH;
+  const cx=cv.getContext('2d',{alpha:false}); cx.imageSmoothingQuality='high';
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:RW,height:RH,frameRate:FPS},fastStart:'in-memory'});
+  let fallo=null;
+  const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{ fallo=e; }});
+  enc.configure({codec,width:RW,height:RH,bitrate:BR,framerate:FPS,bitrateMode:'variable',latencyMode:'quality',avc:{format:'avc'}});
+  try{
+    await enAlta(async()=>{
+      for(let i=0;i<n&&!fallo&&!cancelado;i++){
+        C.cuadro(i/n*C.LOOP);                        // fase exacta: el cuadro n sería el 0
+        cx.drawImage(lienzo(),0,0,RW,RH);
+        const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
+        enc.encode(vf,{keyFrame:i%FPS===0}); vf.close();
+        while(enc.encodeQueueSize>8&&!fallo) await new Promise(r=>setTimeout(r,4));
+        if(i%4===0){ btn.textContent=`EXPORTANDO… ${Math.round(i/n*100)}%`; await respira(); }
+      }
+    });
+    if(fallo) throw fallo;
+    if(cancelado) info.textContent='exportación cancelada';
+    else{
+      await enc.flush(); muxer.finalize();
+      if(fallo) throw fallo;
+      bajar(new Blob([muxer.target.buffer],{type:'video/mp4'}),'chispitas-loop-1080x1920.mp4');
+      info.textContent=`listo: ${n} cuadros · ${(n/FPS).toFixed(1)} s · 60 fps · loop exacto`;
+    }
+  }catch(e){ info.textContent='no se pudo exportar: '+(e&&e.message||e); }
+  if(enc.state!=='closed') enc.close();
+  btn.disabled=false; $('bPng').disabled=false; $('bCancel').hidden=true; btn.textContent=BTN_LOOP;
+}
+$('bLoop').addEventListener('click',exportLoop);
+$('bPng').addEventListener('click',async()=>{
+  if(exportando) return;
+  const blob=await enAlta(()=>{ C.cuadro(C.tiempo); return new Promise(r=>lienzo().toBlob(r,'image/png')); });
+  if(blob) bajar(blob,'chispitas-2160x3840.png');
+});
+
+/* ─────────── INFO PANEL (arrastrable / minimizable / cerrable) ─────────── */
+    (function setupInfoPanel() {
+      const panel = $('infoPanel');
+      const bar = $('infoPanelBar');
+      const minBtn = $('infoMin');
+      const closeBtn = $('infoClose');
+      const bubble = $('infoBubble');
+      const bounds = $('stage');
+      const exclusionEl = $('frame');
+
+      function defaultPos() {
+        const b = bounds.getBoundingClientRect();
+        const c = exclusionEl.getBoundingClientRect();
+        const ex = { x: c.left - b.left, y: c.top - b.top, w: c.width, h: c.height };
+        const pw = panel.offsetWidth, ph = panel.offsetHeight;
+        const roomRight = b.width - (ex.x + ex.w);
+        const roomBelow = b.height - (ex.y + ex.h);
+        if (roomRight >= pw + 14) return { x: ex.x + ex.w + 8, y: ex.y + 8 };
+        if (roomBelow >= ph + 14) return { x: 8, y: ex.y + ex.h + 8 };
+        return { x: 8, y: 8 };
+      }
+      function placeAt(pos) { panel.style.left = pos.x + 'px'; panel.style.top = pos.y + 'px'; }
+      function placeBubbleAt(pos) { bubble.style.left = pos.x + 'px'; bubble.style.top = pos.y + 'px'; }
+
+      let userMoved = false;
+      function resetToDefault() { if (!userMoved) placeAt(defaultPos()); }
+
+      let dragging = false, offsetX = 0, offsetY = 0;
+      function getPoint(e) { return e.touches && e.touches[0] ? e.touches[0] : e; }
+      function onDown(e) {
+        if (e.target === minBtn || e.target === closeBtn) return;
+        const p = getPoint(e);
+        const rect = panel.getBoundingClientRect();
+        dragging = true;
+        userMoved = true;
+        offsetX = p.clientX - rect.left;
+        offsetY = p.clientY - rect.top;
+      }
+      function onMove(e) {
+        if (!dragging) return;
+        const p = getPoint(e);
+        const b = bounds.getBoundingClientRect();
+        placeAt({ x: p.clientX - b.left - offsetX, y: p.clientY - b.top - offsetY });
+        if (e.cancelable) e.preventDefault();
+      }
+      function onUp() { dragging = false; }
+
+      bar.addEventListener('mousedown', onDown);
+      bar.addEventListener('touchstart', onDown, { passive: true });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onUp);
+      window.addEventListener('touchend', onUp);
+
+      function collapseToBubble() {
+        const rect = panel.getBoundingClientRect();
+        const b = bounds.getBoundingClientRect();
+        placeBubbleAt({ x: rect.left - b.left, y: rect.top - b.top });
+        panel.style.display = 'none';
+        bubble.style.display = 'flex';
+      }
+      minBtn.addEventListener('click', collapseToBubble);
+      closeBtn.addEventListener('click', collapseToBubble);
+      bubble.addEventListener('click', () => {
+        const bRect = bubble.getBoundingClientRect();
+        const bnd = bounds.getBoundingClientRect();
+        placeAt({ x: bRect.left - bnd.left, y: bRect.top - bnd.top });
+        bubble.style.display = 'none';
+        panel.style.display = '';
+      });
+
+      window.addEventListener('resize', resetToDefault);
+      requestAnimationFrame(() => requestAnimationFrame(resetToDefault));
+      // En el celular el panel taparía el lienzo: arranca como burbuja "?".
+      if (window.matchMedia('(max-width: 768px)').matches) {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          placeBubbleAt({ x: 8, y: 8 });
+          panel.style.display = 'none';
+          bubble.style.display = 'flex';
+        }));
+      }
+    })();
+
+})();
+  </script>
+
+</body>
+
+</html>

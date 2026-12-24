@@ -1,5 +1,11 @@
 export const TOOLS = [
   {
+    id: 'chispitas', slug: 'chispitas', name: 'Chispitas',
+    description: 'Cajas de luces de bengala en un loop 3D de 25 s. Carga tus texturas, atraviesa el túnel de chispas y exporta en 1080×1920.',
+    category: 'motion', status: 'live', tech: ['p5.js', 'WebGL', 'GSAP', 'WebCodecs'],
+    path: '/tools/chispitas', index: '025', thumbnail: '/tool-thumbnails/chispitas.webp',
+  },
+  {
     id: 'mf-doom', slug: 'mf-doom', name: 'MF DOOM',
     description: 'COCO MANGO en perspectiva, con paralaje, nubes y humo en loop.',
     category: 'motion', status: 'live', tech: ['Canvas API', 'WebCodecs'],
