@@ -564,19 +564,32 @@ function renderEditorial(){
     placed.forEach(args=>blob(...args,false));
     placed.forEach(args=>blob(...args.slice(0,6),0));
   });
-  // Frases sobre arcos.
-  parts('t5').slice(0,2).forEach((phrase,k)=>{
-    const cx=k?760:320, cy=k?1854:1860, r=k?392:405;
-    mono(32);
-    const step=c.measureText('M').width/r*1.08, start=-Math.PI/2-step*(phrase.length-1)/2;
-    [...phrase].forEach((letter,i)=>{
-      c.save();c.translate(cx,cy);c.rotate(start+i*step+Math.PI/2);c.textAlign='center';
-      c.lineWidth=12;c.lineJoin='round';c.strokeStyle=cream;c.strokeText(letter,0,-r);
-      c.fillStyle=ink;c.fillText(letter,0,-r);c.restore();
+  // Cinta amarilla sobre un arco, con contorno negro y letra gruesa en minúscula.
+  const phrases=parts('t5').map(v=>v.trim().toLowerCase()).filter(Boolean).slice(0,2);
+  phrases.forEach((phrase,k)=>{
+    const two=phrases.length>1, cx=two?(k?790:285):365, r=two?430:540, top=1430, thick=two?58:74, limit=two?410:570;
+    let size=two?40:52;
+    const setFont=()=>c.font='700 '+size+'px Rubik, sans-serif';
+    setFont();
+    const wide=c.measureText(phrase).width;
+    if(wide>limit){size*=limit/wide;setFont();}
+    const letters=[...phrase], before=n=>c.measureText(letters.slice(0,n).join('')).width;
+    const total=before(letters.length), half=(total/2+26)/r;
+    c.save();c.translate(cx,top+r);c.rotate((k?.05:-.07)+jitter(k+700)*.012);
+    c.beginPath();
+    c.arc(0,0,r+thick/2,-Math.PI/2-half,-Math.PI/2+half);
+    c.arc(0,0,r-thick/2,-Math.PI/2+half,-Math.PI/2-half,true);
+    c.closePath();
+    c.fillStyle='#f6ec2c';c.strokeStyle=ink;c.lineWidth=4;c.lineJoin='miter';c.fill();c.stroke();
+    c.fillStyle=ink;c.textAlign='center';
+    letters.forEach((letter,n)=>{
+      const middle=(before(n)+before(n+1))/2-total/2;
+      c.save();c.rotate(middle/r);c.fillText(letter,0,-r+size*.26);c.restore();
     });
+    c.restore();
   });
   // Estrellas que giran a saltos.
-  [[70,385,44],[1010,1455,56],[1012,380,30]].forEach(([x,y,r],k)=>{
+  [[70,385,44],[1010,phrases.length>1?1310:1455,56],[1012,380,30]].forEach(([x,y,r],k)=>{
     c.save();c.translate(x,y);c.rotate(beat*.26+k);
     c.beginPath();
     for(let i=0;i<16;i++){const a=i*Math.PI/8,d=i%2?r*.36:r;c.lineTo(Math.cos(a)*d,Math.sin(a)*d);}
@@ -613,8 +626,8 @@ function setup(){
   Promise.all([loadArt('frente','/tools/chispitas/frente.webp'),loadArt('costado','/tools/chispitas/costado.webp')]).then(()=>{
     buildPrints();Chispitas.listo=true;if(paused) redraw();
   });
-  Promise.all([['Gordita','gordita'],['Maquina','maquina'],['Cursiva','cursiva'],['Bloque','bloque']].map(([name,file])=>
-    new FontFace(name,`url(/tools/chispitas/${file}.woff2)`).load().then(f=>document.fonts.add(f)).catch(()=>{}))).then(()=>{sheetFrame=-1;Chispitas.fuentes=true;});
+  Promise.all([['Gordita','gordita'],['Maquina','maquina'],['Cursiva','cursiva'],['Bloque','bloque'],['Rubik','rubik']].map(([name,file])=>
+    new FontFace(name,`url(/tools/chispitas/${file}.woff2)`,name==='Rubik'?{weight:'700'}:{}).load().then(f=>document.fonts.add(f)).catch(()=>{}))).then(()=>{sheetFrame=-1;Chispitas.fuentes=true;});
 }
 function loadArt(face,src){
   return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{ART[face]=i;ok();};i.onerror=()=>ko(new Error('no se pudo leer la imagen'));i.src=src;}).catch(e=>{if(!src.startsWith('/')) throw e;});
