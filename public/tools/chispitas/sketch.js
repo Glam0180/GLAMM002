@@ -6,7 +6,7 @@
    ═══════════════════════════════════════════════════════════ */
 const P={
   // animación
-  spread:1.2, turn:1.9, turns:1, camera:31, space:17, ticker:4, stair:45, dive:7.7, speed:1, shade:62,
+  spread:1.2, turn:1.9, turns:1, camera:31, space:17, ticker:4, stair:45, dive:7.7, speed:1, shade:62, sombra:34, sombraLargo:30,
   // fondo
   estilo:'boom', bg:'#e8e8e8', mid:'#fa9ff0', spark:'#ffe92b',
   sparkFps:8, sparkPoints:22, sparkSize:100, sparkLength:100, sparkChaos:70,
@@ -249,7 +249,7 @@ function contactShadows(poses,drawPose,cr,sr,alpha){
   if(alpha<=0) return;
   const gl=drawingContext;
   // Luz desde arriba: desplazamiento en pantalla, llevado a los ejes de la pared.
-  const ox=10, oy=30, dx=cr*ox+sr*oy, dy=cr*oy-sr*ox;
+  const ox=P.sombraLargo/3, oy=P.sombraLargo, dx=cr*ox+sr*oy, dy=cr*oy-sr*ox;
   const screenY=p=>sr*p.x+cr*p.y;
   gl.enable(gl.STENCIL_TEST);gl.depthMask(false);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -268,7 +268,7 @@ function contactShadows(poses,drawPose,cr,sr,alpha){
     gl.depthFunc(gl.LESS);gl.colorMask(true,true,true,true);
     gl.stencilFunc(gl.EQUAL,1,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
     studio.setUniform('uFlat',strength);
-    for(const p of above) drawPose({...p,x:p.x+dx,y:p.y+dy,z:Math.max(p.z,low.z)+4});
+    for(const p of above) drawPose({...p,x:p.x+dx,y:p.y+dy,z:Math.max(p.z,low.z)+140});
     studio.setUniform('uFlat',0);
   }
   gl.disable(gl.STENCIL_TEST);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
@@ -778,7 +778,7 @@ function draw(){
     rotateZ(roll);
     const wall=poses.filter(pose=>!pose.hero);
     wall.forEach(drawPose);
-    contactShadows(wall,drawPose,cr,sr,.55*shade);
+    contactShadows(wall,drawPose,cr,sr,P.sombra/100);
     pop();
   }
   if(finale) drawFinale(time,.5*(boxHeight+gap)*(1-S.centrar),frame,shade);
