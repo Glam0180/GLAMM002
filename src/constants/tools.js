@@ -1,5 +1,11 @@
 export const TOOLS = [
   {
+    id: 'fresh', slug: 'fresh', name: 'Fresh',
+    description: 'Loop Frutiger Aero en 1080×1440: empuja las burbujas con la manito, juntas al presionar, y graba o exporta el video.',
+    category: 'interaction', status: 'live', tech: ['Canvas API', 'WebCodecs'],
+    path: '/tools/fresh', index: '026', thumbnail: '/tool-thumbnails/fresh.webp',
+  },
+  {
     id: 'chispitas', slug: 'chispitas', name: 'Chispitas',
     description: 'Cajas de luces de bengala en un loop 3D de 25 s. Carga tus texturas, atraviesa el túnel de chispas y exporta en 1080×1920.',
     category: 'motion', status: 'live', tech: ['p5.js', 'WebGL', 'GSAP', 'WebCodecs'],
